@@ -1084,5 +1084,17 @@
   "PACKMASTER-TRADE_BEACON_POWER.smartDescription": "The first time you draw or discard during your turn, draw [blue]{Amount}[/blue] cards.",
   "PACKMASTER-DIVIDED_FURY_POWER.title": "Divided Fury",
   "PACKMASTER-DIVIDED_FURY_POWER.description": "At the start of your turn, make a card in your hand Rippable.",
-  "PACKMASTER-DIVIDED_FURY_POWER.smartDescription": "At the start of your turn, make [blue]{Amount}[/blue] {Amount:plural:card|cards} in your hand [gold]Rippable[/gold]."
+  "PACKMASTER-DIVIDED_FURY_POWER.smartDescription": "At the start of your turn, make [blue]{Amount}[/blue] {Amount:plural:card|cards} in your hand [gold]Rippable[/gold].",
+  "PACKMASTER-PM_DOUBLE_TAP_POWER.title": "Double Tap",
+  "PACKMASTER-PM_DOUBLE_TAP_POWER.description": "Your next Attack this turn is played twice.",
+  "PACKMASTER-PM_DOUBLE_TAP_POWER.smartDescription": "Your next [blue]{Amount}[/blue] {Amount:plural:Attack|Attacks} this turn {Amount:plural:is|are} played twice.",
+  "PACKMASTER-PM_CHOKE_POWER.title": "Choked",
+  "PACKMASTER-PM_CHOKE_POWER.description": "Whenever you play a card this turn, loses HP.",
+  "PACKMASTER-PM_CHOKE_POWER.smartDescription": "Whenever you play a card this turn, loses [blue]{Amount}[/blue] HP.",
+  "PACKMASTER-PM_MARK_POWER.title": "Mark",
+  "PACKMASTER-PM_MARK_POWER.description": "Whenever Pressure Points is played, loses HP equal to Mark.",
+  "PACKMASTER-PM_MARK_POWER.smartDescription": "Whenever [gold]Pressure Points[/gold] is played, loses [blue]{Amount}[/blue] HP.",
+  "PACKMASTER-PM_FASTING_POWER.title": "Fasting",
+  "PACKMASTER-PM_FASTING_POWER.description": "Gain less Energy at the start of each turn.",
+  "PACKMASTER-PM_FASTING_POWER.smartDescription": "Gain [blue]{Amount}[/blue] less Energy at the start of each turn."
 }

@@ -8,5 +8,6 @@ internal static partial class PackmasterAutoTestRunner
         RegisterWave2Tests(tests);
         RegisterWave3Tests(tests);
         RegisterWave4Tests(tests);
+        RegisterWave5Tests(tests);
     }
 }

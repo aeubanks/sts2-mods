@@ -14,6 +14,7 @@ using Packmaster.Cards.Colorless;
 using Packmaster.Cards.ContentCreator;
 using Packmaster.Cards.CoreSet;
 using Packmaster.Cards.Creativity;
+using Packmaster.Cards.Defect;
 using Packmaster.Cards.DimensionGate;
 using Packmaster.Cards.Distortion;
 using Packmaster.Cards.Dragonwrath;
@@ -25,6 +26,7 @@ using Packmaster.Cards.GoddessOfExplosions;
 using Packmaster.Cards.GoWithTheFlow;
 using Packmaster.Cards.Hermit;
 using Packmaster.Cards.HighEnergy;
+using Packmaster.Cards.Ironclad;
 using Packmaster.Cards.Legacy;
 using Packmaster.Cards.MadScience;
 using Packmaster.Cards.Marisa;
@@ -41,6 +43,7 @@ using Packmaster.Cards.Rimworld;
 using Packmaster.Cards.RingOfPain;
 using Packmaster.Cards.Rip;
 using Packmaster.Cards.Shaman;
+using Packmaster.Cards.Silent;
 using Packmaster.Cards.Strikes;
 using Packmaster.Cards.Summons;
 using Packmaster.Cards.Thievery;
@@ -48,6 +51,7 @@ using Packmaster.Cards.Transmutation;
 using Packmaster.Cards.Utility;
 using Packmaster.Cards.Warden;
 using Packmaster.Cards.Warlock;
+using Packmaster.Cards.Watcher;
 using Packmaster.Cards.Weapons;
 using Packmaster.Cards.WomanInBlue;
 
@@ -107,6 +111,10 @@ public static class PackDefinitions
     public const string PixieId = "Pixie";
     public const string RimworldId = "Rimworld";
     public const string RipId = "Rip";
+    public const string IroncladId = "Ironclad";
+    public const string SilentId = "Silent";
+    public const string DefectId = "Defect";
+    public const string WatcherId = "Watcher";
 
     public static void RegisterAll()
     {
@@ -992,6 +1000,74 @@ public static class PackDefinitions
                 typeof(SurprisePack),
                 typeof(TotalWeakness),
                 typeof(ViciousCycle),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: IroncladId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(PmBarricade),
+                typeof(PmBattleTrance),
+                typeof(PmDoubleTap),
+                typeof(PmHeadbutt),
+                typeof(PmInflame),
+                typeof(PmRampage),
+                typeof(PmShrugItOff),
+                typeof(PmThunderclap),
+                typeof(PmUppercut),
+                typeof(PmWhirlwind),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: SilentId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(PmBladeDance),
+                typeof(PmBulletTime),
+                typeof(PmCalculatedGamble),
+                typeof(PmChoke),
+                typeof(PmCloakAndDagger),
+                typeof(PmFootwork),
+                typeof(PmLegSweep),
+                typeof(PmPrepared),
+                typeof(PmSneakyStrike),
+                typeof(PmStormOfSteel),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: DefectId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(PmBallLightning),
+                typeof(PmBiasedCognition),
+                typeof(PmCapacitor),
+                typeof(PmCoolheaded),
+                typeof(PmDefragment),
+                typeof(PmDoomAndGloom),
+                typeof(PmGlacier),
+                typeof(PmHologram),
+                typeof(PmMultiCast),
+                typeof(PmRecursion),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: WatcherId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(PmCrushJoints),
+                typeof(PmDeceiveReality),
+                typeof(PmFasting),
+                typeof(PmFollowUp),
+                typeof(PmLessonLearned),
+                typeof(PmPressurePoints),
+                typeof(PmSandsOfTime),
+                typeof(PmThirdEye),
+                typeof(PmVault),
+                typeof(PmWallop),
             ]));
     }
 }

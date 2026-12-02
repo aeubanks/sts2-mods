@@ -205,5 +205,13 @@
   "PACKMASTER-PACK_RIMWORLD.title": "RimWorld",
   "PACKMASTER-PACK_RIMWORLD.description": "Mental Breaks, Despairs, On Fire multipliers, and eating without a table for massive power.",
   "PACKMASTER-PACK_RIP.title": "Rip",
-  "PACKMASTER-PACK_RIP.description": "Perforated cards that rip in half to spawn Art Cards and trigger extra effects."
+  "PACKMASTER-PACK_RIP.description": "Perforated cards that rip in half to spawn Art Cards and trigger extra effects.",
+  "PACKMASTER-PACK_IRONCLAD.title": "Ironclad Ideals",
+  "PACKMASTER-PACK_IRONCLAD.description": "A collection of reliable Ironclad cards, including access to Strength.",
+  "PACKMASTER-PACK_SILENT.title": "Silent Showdown",
+  "PACKMASTER-PACK_SILENT.description": "A collection of reliable Silent cards, including access to Shivs and Discard.",
+  "PACKMASTER-PACK_DEFECT.title": "Defective Dreams",
+  "PACKMASTER-PACK_DEFECT.description": "A collection of Defect cards focused on access to Orbs.",
+  "PACKMASTER-PACK_WATCHER.title": "Will of the Watcher",
+  "PACKMASTER-PACK_WATCHER.description": "A collection of reliable Watcher cards (no access to Stances)."
 }

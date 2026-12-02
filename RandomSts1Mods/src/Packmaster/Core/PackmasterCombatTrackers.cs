@@ -34,6 +34,8 @@ public sealed class PackmasterCombatTrackerState
     public int AmplifiedTurnRound = -1;
     public int DrawnTurnRound = -1;
     public int DrawnCountThisTurn;
+    public int DiscardedTurnRound = -1;
+    public int DiscardedCountThisTurn;
     public int RippedTurnRound = -1;
     public int RippedCountThisTurn;
     public CardModel? LastForeignCardPlayed;
@@ -89,6 +91,29 @@ public static class PackmasterCombatTrackers
             return 0;
         int round = player?.Creature.CombatState?.RoundNumber ?? 0;
         return state.DrawnTurnRound == round ? state.DrawnCountThisTurn : 0;
+    }
+
+    public static void RecordCardDiscarded(Player? player, ICombatState? combatState = null)
+    {
+        var state = GetState(player);
+        if (state is null)
+            return;
+        int round = combatState?.RoundNumber ?? player?.Creature.CombatState?.RoundNumber ?? 0;
+        if (state.DiscardedTurnRound != round)
+        {
+            state.DiscardedTurnRound = round;
+            state.DiscardedCountThisTurn = 0;
+        }
+        state.DiscardedCountThisTurn++;
+    }
+
+    public static bool HasDiscardedThisTurn(Player? player)
+    {
+        var state = GetState(player);
+        if (state is null)
+            return false;
+        int round = player?.Creature.CombatState?.RoundNumber ?? 0;
+        return state.DiscardedTurnRound == round && state.DiscardedCountThisTurn > 0;
     }
 
     public static void RecordCardRipped(Player? player, ICombatState? combatState = null)
@@ -193,6 +218,18 @@ internal static class PackmasterCombatTrackerPatches
         if (card.Owner is not null)
         {
             PackmasterCombatTrackers.RecordCardDrawn(card.Owner, combatState);
+        }
+    }
+
+    [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardDiscarded))]
+    [HarmonyPostfix]
+    private static void AfterCardDiscardedPostfix(
+        ICombatState combatState,
+        CardModel card)
+    {
+        if (card.Owner is not null)
+        {
+            PackmasterCombatTrackers.RecordCardDiscarded(card.Owner, combatState);
         }
     }
 
