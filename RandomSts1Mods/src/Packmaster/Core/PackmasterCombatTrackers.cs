@@ -1,11 +1,29 @@
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
 
 namespace Packmaster.Core;
+
+public interface IMegaEtherealCard
+{
+}
+
+public interface IPersistCard
+{
+    int PersistMaxPlays { get; }
+}
+
+public interface IGatedPlayCard
+{
+    bool IsPlayAllowed();
+}
 
 public sealed class PackmasterCombatTrackerState
 {
@@ -14,6 +32,8 @@ public sealed class PackmasterCombatTrackerState
     public int CreatedTurnRound = -1;
     public int CreatedCountThisTurn;
     public int AmplifiedTurnRound = -1;
+    public int DrawnTurnRound = -1;
+    public int DrawnCountThisTurn;
 }
 
 public static class PackmasterCombatTrackers
@@ -41,6 +61,29 @@ public static class PackmasterCombatTrackers
             state.CreatedCountThisTurn = 0;
         }
         state.CreatedCountThisTurn++;
+    }
+
+    public static void RecordCardDrawn(Player? player, ICombatState? combatState = null)
+    {
+        var state = GetState(player);
+        if (state is null)
+            return;
+        int round = combatState?.RoundNumber ?? player?.Creature.CombatState?.RoundNumber ?? 0;
+        if (state.DrawnTurnRound != round)
+        {
+            state.DrawnTurnRound = round;
+            state.DrawnCountThisTurn = 0;
+        }
+        state.DrawnCountThisTurn++;
+    }
+
+    public static int GetCardsDrawnThisTurn(Player? player)
+    {
+        var state = GetState(player);
+        if (state is null)
+            return 0;
+        int round = player?.Creature.CombatState?.RoundNumber ?? 0;
+        return state.DrawnTurnRound == round ? state.DrawnCountThisTurn : 0;
     }
 
     public static bool IsCreatedCard(Player? player, CardModel card) =>
@@ -91,6 +134,80 @@ internal static class PackmasterCombatTrackerPatches
         if (owner is not null)
         {
             PackmasterCombatTrackers.RecordCardCreated(owner, card, combatState);
+        }
+    }
+
+    [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardDrawn))]
+    [HarmonyPostfix]
+    private static void AfterCardDrawnPostfix(
+        ICombatState combatState,
+        CardModel card)
+    {
+        if (card.Owner is not null)
+        {
+            PackmasterCombatTrackers.RecordCardDrawn(card.Owner, combatState);
+        }
+    }
+
+    [HarmonyPatch(typeof(Hook), nameof(Hook.AfterPlayerTurnStart))]
+    [HarmonyPostfix]
+    private static void AfterPlayerTurnStartPostfix(
+        Player player,
+        ref Task __result)
+    {
+        if (player.PlayerCombatState is { } pcs)
+        {
+            int oilCount = pcs.ExhaustPile.Cards.Count(c => c is Packmaster.Cards.Anomaly.MidnightOil);
+            if (oilCount > 0)
+            {
+                __result = GrantMidnightOilEnergyAsync(__result, player, oilCount);
+            }
+        }
+    }
+
+    private static async Task GrantMidnightOilEnergyAsync(Task original, Player player, int count)
+    {
+        await original;
+        if (player.Creature.IsAlive && !CombatManager.Instance.IsOverOrEnding)
+        {
+            await PlayerCmd.GainEnergy(count, player);
+        }
+    }
+
+    [HarmonyPatch(typeof(Hook), nameof(Hook.AfterSideTurnEnd))]
+    [HarmonyPostfix]
+    private static void AfterSideTurnEndPostfix(
+        ICombatState combatState,
+        CombatSide side,
+        ref Task __result)
+    {
+        if (side != CombatSide.Player)
+            return;
+
+        __result = ExhaustMegaEtherealCardsAsync(__result, combatState);
+    }
+
+    private static async Task ExhaustMegaEtherealCardsAsync(Task original, ICombatState combatState)
+    {
+        await original;
+        if (CombatManager.Instance.IsOverOrEnding)
+            return;
+
+        foreach (var player in combatState.Players)
+        {
+            if (player.PlayerCombatState is not { } pcs)
+                continue;
+
+            var megaCards = pcs.Hand.Cards
+                .Concat(pcs.DrawPile.Cards)
+                .Concat(pcs.DiscardPile.Cards)
+                .Where(c => c is IMegaEtherealCard)
+                .ToList();
+
+            foreach (var card in megaCards)
+            {
+                await CardCmd.Exhaust(new BlockingPlayerChoiceContext(), card, causedByEthereal: true);
+            }
         }
     }
 }

@@ -352,11 +352,12 @@ internal static class PackmasterCardModifierPatches
         ref AbstractModel? preventer,
         ref bool __result)
     {
-        if (!PackmasterCardModifiers.TryGet(__instance, out var state) || state is null)
-            return;
+        PackmasterCardModifiers.TryGet(__instance, out var state);
+        bool gatedBlock = __instance is IGatedPlayCard gated && !gated.IsPlayAllowed();
+        bool blockedByUs = gatedBlock
+            || (state is not null && (state.IsLocked || PackmasterCardModifiers.IsUnplayableThisTurn(__instance)));
 
-        bool blockedByUs = state.IsLocked || PackmasterCardModifiers.IsUnplayableThisTurn(__instance);
-        if (state.IsOccult)
+        if (state?.IsOccult == true)
         {
             if (!__result || blockedByUs)
             {
@@ -384,30 +385,35 @@ internal static class PackmasterCardModifierPatches
         CardModel card,
         ref CardLocation __result)
     {
-        if (PackmasterCardModifiers.TryGet(card, out var state) && state is not null)
+        PackmasterCardModifiers.TryGet(card, out var state);
+        if (state is not null && state.IsOccult && state.PlayedViaOccult)
         {
-            if (state.IsOccult && state.PlayedViaOccult)
-            {
-                state.PlayedViaOccult = false;
-                __result.pileType = PileType.Exhaust;
-                return;
-            }
+            state.PlayedViaOccult = false;
+            __result.pileType = PileType.Exhaust;
+            return;
+        }
 
-            if (state.HasPersist
-                && card.Type != CardType.Power
-                && __result.pileType == PileType.Discard)
+        int persistMax = 0;
+        if (card is IPersistCard persistCard)
+            persistMax = Math.Max(persistMax, persistCard.PersistMaxPlays);
+        if (state?.HasPersist == true)
+            persistMax = Math.Max(persistMax, 2);
+
+        if (persistMax >= 2
+            && card.Type != CardType.Power
+            && __result.pileType == PileType.Discard)
+        {
+            state ??= PackmasterCardModifiers.GetOrCreate(card);
+            int round = combatState.RoundNumber;
+            if (state.PersistTurnRound != round)
             {
-                int round = combatState.RoundNumber;
-                if (state.PersistTurnRound != round)
-                {
-                    state.PersistTurnRound = round;
-                    state.PersistPlaysThisTurn = 0;
-                }
-                if (state.PersistPlaysThisTurn < 1)
-                {
-                    state.PersistPlaysThisTurn++;
-                    __result.pileType = PileType.Hand;
-                }
+                state.PersistTurnRound = round;
+                state.PersistPlaysThisTurn = 0;
+            }
+            if (state.PersistPlaysThisTurn < persistMax - 1)
+            {
+                state.PersistPlaysThisTurn++;
+                __result.pileType = PileType.Hand;
             }
         }
     }

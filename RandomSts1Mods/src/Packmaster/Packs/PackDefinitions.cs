@@ -1,5 +1,6 @@
 using Packmaster.Cards.Aggression;
 using Packmaster.Cards.Alignment;
+using Packmaster.Cards.Anomaly;
 using Packmaster.Cards.Arcana;
 using Packmaster.Cards.BardInspire;
 using Packmaster.Cards.Basics;
@@ -10,8 +11,10 @@ using Packmaster.Cards.Blacksmiths;
 using Packmaster.Cards.BoardGame;
 using Packmaster.Cards.Claw;
 using Packmaster.Cards.Colorless;
+using Packmaster.Cards.ContentCreator;
 using Packmaster.Cards.CoreSet;
 using Packmaster.Cards.Creativity;
+using Packmaster.Cards.DimensionGate;
 using Packmaster.Cards.Distortion;
 using Packmaster.Cards.Dragonwrath;
 using Packmaster.Cards.EnergyAndEcho;
@@ -25,6 +28,7 @@ using Packmaster.Cards.HighEnergy;
 using Packmaster.Cards.Legacy;
 using Packmaster.Cards.MadScience;
 using Packmaster.Cards.Marisa;
+using Packmaster.Cards.MonsterHunter;
 using Packmaster.Cards.Orb;
 using Packmaster.Cards.Prismatic;
 using Packmaster.Cards.Psychic;
@@ -89,6 +93,10 @@ public static class PackDefinitions
     public const string TransmutationId = "Transmutation";
     public const string WeaponsId = "Weapons";
     public const string WomanInBlueId = "WomanInBlue";
+    public const string DimensionGateId = "DimensionGate";
+    public const string AnomalyId = "Anomaly";
+    public const string ContentCreatorId = "ContentCreator";
+    public const string MonsterHunterId = "MonsterHunter";
 
     public static void RegisterAll()
     {
@@ -821,6 +829,74 @@ public static class PackDefinitions
                 typeof(QuickBrew),
                 typeof(ToxicVial),
                 typeof(VialOfMemory),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: DimensionGateId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Anemia),
+                typeof(BleedItOut),
+                typeof(BoosterShot),
+                typeof(LethalShot),
+                typeof(RangersSetup),
+                typeof(Scheme),
+                typeof(Sustenance),
+                typeof(TheEncyclopedia),
+                typeof(TomeOfIntellect),
+                typeof(Trace),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: AnomalyId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(FreeSpace),
+                typeof(GoldenGun),
+                typeof(MidnightOil),
+                typeof(MindOverMatter),
+                typeof(RitualSight),
+                typeof(SealedSword),
+                typeof(StrikeThroughFate),
+                typeof(Thoughtweaving),
+                typeof(VoraciousSigil),
+                typeof(Wonder),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: ContentCreatorId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(BaalorBash),
+                typeof(Frostprime),
+                typeof(HuttsGamble),
+                typeof(OddOne),
+                typeof(OlexasCloak),
+                typeof(Retromation),
+                typeof(Rhapsody),
+                typeof(SneakyteakStrike),
+                typeof(Tricky),
+                typeof(Wanderbots),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: MonsterHunterId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(CarvingKnife),
+                typeof(Greatsword),
+                typeof(HunterRank),
+                typeof(HuntingContract),
+                typeof(HuntingInstincts),
+                typeof(HuntingStrike),
+                typeof(MhFocus),
+                typeof(Paintball),
+                typeof(PerfectDodge),
+                typeof(TranqBomb),
             ]));
     }
 }

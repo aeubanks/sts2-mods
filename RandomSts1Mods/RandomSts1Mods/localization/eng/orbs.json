@@ -100,5 +100,8 @@
   "PACKMASTER-SWORD_OF_WISDOM_ORB.smartDescription": "[gold]Weapon[/gold]: +[blue]{Passive}[/blue] Attack, [blue]{Evoke}[/blue] Durability. Draws 1 card on use.",
   "PACKMASTER-SWORD_OF_CHAOS_ORB.title": "Sword of Chaos",
   "PACKMASTER-SWORD_OF_CHAOS_ORB.description": "Weapon: Adds a random card to hand on use.",
-  "PACKMASTER-SWORD_OF_CHAOS_ORB.smartDescription": "[gold]Weapon[/gold]: +[blue]{Passive}[/blue] Attack, [blue]{Evoke}[/blue] Durability. Adds a random card to hand on use."
+  "PACKMASTER-SWORD_OF_CHAOS_ORB.smartDescription": "[gold]Weapon[/gold]: +[blue]{Passive}[/blue] Attack, [blue]{Evoke}[/blue] Durability. Adds a random card to hand on use.",
+  "PACKMASTER-WANDERBOT_ORB.title": "Wanderbot",
+  "PACKMASTER-WANDERBOT_ORB.description": "Passive: End of turn, deal 4 damage to the frontmost enemy.\nEvoke: Deal 4 damage to the frontmost enemy and draw 1 card.",
+  "PACKMASTER-WANDERBOT_ORB.smartDescription": "[gold]Passive[/gold]: End of turn, deal [blue]{Passive}[/blue] damage to the frontmost enemy.\n[gold]Evoke[/gold]: Deal [blue]{Evoke}[/blue] damage to the frontmost enemy and draw [blue]1[/blue] card."
 }
