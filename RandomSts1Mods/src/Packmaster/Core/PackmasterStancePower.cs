@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
@@ -54,6 +56,25 @@ public sealed class AggressionStancePower : PackmasterStancePower
 
 public static class StanceHelper
 {
+    private static readonly ConditionalWeakTable<Creature, StrongBox<(ICombatState State, int Round)>> LastChangeByCreature = new();
+
+    public static bool HasChangedStanceThisTurn(Creature? creature)
+    {
+        if (creature?.CombatState is not { } cs)
+            return false;
+        return LastChangeByCreature.TryGetValue(creature, out var box)
+            && ReferenceEquals(box.Value.State, cs)
+            && box.Value.Round == cs.RoundNumber;
+    }
+
+    private static void MarkStanceChanged(Creature creature)
+    {
+        if (creature.CombatState is { } cs)
+        {
+            LastChangeByCreature.GetOrCreateValue(creature).Value = (cs, cs.RoundNumber);
+        }
+    }
+
     public static PackmasterStancePower? GetCurrentStance(Creature creature) =>
         creature.Powers.OfType<PackmasterStancePower>().FirstOrDefault();
 
@@ -69,6 +90,8 @@ public static class StanceHelper
         var current = GetCurrentStance(creature);
         if (current is T)
             return;
+
+        MarkStanceChanged(creature);
 
         if (current is not null)
         {
@@ -93,6 +116,8 @@ public static class StanceHelper
         var current = GetCurrentStance(creature);
         if (current is null)
             return;
+
+        MarkStanceChanged(creature);
 
         await current.OnExitStanceAsync(choiceContext);
         await PowerCmd.Remove(current);

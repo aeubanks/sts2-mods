@@ -147,5 +147,15 @@
   "PACKMASTER-PACK_COLORLESS.title": "Colorless",
   "PACKMASTER-PACK_COLORLESS.description": "Harness Colorless card generators, Prism Shards, Reality upgrades, and classic relics.",
   "PACKMASTER-PACK_LEGACY.title": "Legacy",
-  "PACKMASTER-PACK_LEGACY.description": "Classic modded favorites: Cannonballs, Ruin, Poison Mastery, Sticks, and Mass Production."
+  "PACKMASTER-PACK_LEGACY.description": "Classic modded favorites: Cannonballs, Ruin, Poison Mastery, Sticks, and Mass Production.",
+  "PACKMASTER-PACK_AGGRESSION.title": "Aggression",
+  "PACKMASTER-PACK_AGGRESSION.description": "Enter and exit the Aggression Stance to stack Strength, Block, and relentless Attacks.",
+  "PACKMASTER-PACK_ALIGNMENT.title": "Alignment",
+  "PACKMASTER-PACK_ALIGNMENT.description": "Ethereal celestial cards that trigger powerful effects the moment they are drawn.",
+  "PACKMASTER-PACK_ARCANA.title": "Arcana",
+  "PACKMASTER-PACK_ARCANA.description": "Wield the Major Arcana: draw-triggered HP loss, lethal Tower chains, Death executes, and Chariot Vigor.",
+  "PACKMASTER-PACK_BLACKSMITHS.title": "Blacksmith's Pack",
+  "PACKMASTER-PACK_BLACKSMITHS.description": "Forge and super-upgrade cards in combat, turning every Upgrade level into damage and Block.",
+  "PACKMASTER-PACK_BOARDGAME.title": "Board Game",
+  "PACKMASTER-PACK_BOARDGAME.description": "Roll Dice with Advantage to supercharge your next Attack or Block, or go straight to Jail!"
 }

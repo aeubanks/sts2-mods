@@ -1,8 +1,13 @@
+using Packmaster.Cards.Aggression;
+using Packmaster.Cards.Alignment;
+using Packmaster.Cards.Arcana;
 using Packmaster.Cards.BardInspire;
 using Packmaster.Cards.Basics;
 using Packmaster.Cards.Batter;
 using Packmaster.Cards.Bellord;
 using Packmaster.Cards.BitingCold;
+using Packmaster.Cards.Blacksmiths;
+using Packmaster.Cards.BoardGame;
 using Packmaster.Cards.Claw;
 using Packmaster.Cards.Colorless;
 using Packmaster.Cards.CoreSet;
@@ -49,6 +54,11 @@ public static class PackDefinitions
     public const string GoddessOfExplosionsId = "GoddessOfExplosions";
     public const string ColorlessId = "Colorless";
     public const string LegacyId = "Legacy";
+    public const string AggressionId = "Aggression";
+    public const string AlignmentId = "Alignment";
+    public const string ArcanaId = "Arcana";
+    public const string BlacksmithsId = "Blacksmiths";
+    public const string BoardGameId = "BoardGame";
 
     public static void RegisterAll()
     {
@@ -441,6 +451,91 @@ public static class PackDefinitions
                 typeof(SlimeSpray),
                 typeof(StickStrike),
                 typeof(TerrorOfTheSeas),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: AggressionId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Animosity),
+                typeof(DarkLance),
+                typeof(Decapitate),
+                typeof(Epiphany),
+                typeof(FuriousAssault),
+                typeof(InnerFury),
+                typeof(LunaticRage),
+                typeof(Slam),
+                typeof(TitansStrength),
+                typeof(Vindicate),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: AlignmentId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Alignment),
+                typeof(Conjunction),
+                typeof(Divination),
+                typeof(Glimpse),
+                typeof(Novile),
+                typeof(Opposition),
+                typeof(Quincunx),
+                typeof(Remember),
+                typeof(Square),
+                typeof(Trine),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: ArcanaId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Death),
+                typeof(Justice),
+                typeof(Temperance),
+                typeof(TheChariot),
+                typeof(TheFool),
+                typeof(TheHangedMan),
+                typeof(TheHermit),
+                typeof(TheHierophant),
+                typeof(TheSun),
+                typeof(TheTower),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: BlacksmithsId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(BlacksmithsShield),
+                typeof(CarelessSwing),
+                typeof(HeartOfTheForge),
+                typeof(MastersStrike),
+                typeof(Masterwork),
+                typeof(QuickFix),
+                typeof(RedHotHammer),
+                typeof(ScrapMetal),
+                typeof(SetUpShop),
+                typeof(SharpeningSheath),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: BoardGameId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(AllIn),
+                typeof(D20),
+                typeof(FlickDice),
+                typeof(GoToJail),
+                typeof(LevelUp),
+                typeof(PerceptionCheck),
+                typeof(PocketAce),
+                typeof(Reroller),
+                typeof(RollToMove),
+                typeof(ThrowChips),
             ]));
     }
 }
