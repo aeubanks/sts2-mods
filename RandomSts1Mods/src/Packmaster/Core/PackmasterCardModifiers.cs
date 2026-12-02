@@ -51,6 +51,20 @@ public sealed class CardModState
     public bool HasPersist;
     public int PersistTurnRound = -1;
     public int PersistPlaysThisTurn;
+
+    // Psychic pack modifiers
+    public bool IsOccult;
+    public bool IsLocked;
+    public int UnplayableTurnRound = -1;
+    public bool PlayedViaOccult;
+
+    // Transmutation pack modifiers
+    public int PurityBonus;
+    public int MutableDamage;
+    public int MutableBlock;
+    public int MutableDrawOnTransmute;
+    public bool MutableFreeToPlay;
+    public bool MutableTransmuteSelf;
 }
 
 public static class PackmasterCardModifiers
@@ -93,6 +107,44 @@ public static class PackmasterCardModifiers
         dst.EnergyNextTurnOnPlay = src.EnergyNextTurnOnPlay;
         dst.TempStrengthOnPlay = src.TempStrengthOnPlay;
         dst.HasPersist = src.HasPersist;
+        dst.IsOccult = src.IsOccult;
+        dst.IsLocked = src.IsLocked;
+        dst.UnplayableTurnRound = src.UnplayableTurnRound;
+        dst.PurityBonus = src.PurityBonus;
+        dst.MutableDamage = src.MutableDamage;
+        dst.MutableBlock = src.MutableBlock;
+        dst.MutableDrawOnTransmute = src.MutableDrawOnTransmute;
+        dst.MutableFreeToPlay = src.MutableFreeToPlay;
+        dst.MutableTransmuteSelf = src.MutableTransmuteSelf;
+    }
+
+    public static bool IsOccult(CardModel card) =>
+        States.TryGetValue(card, out var s) && s.IsOccult;
+
+    public static void MarkOccult(CardModel card)
+    {
+        States.GetOrCreateValue(card).IsOccult = true;
+    }
+
+    public static bool IsLocked(CardModel card) =>
+        States.TryGetValue(card, out var s) && s.IsLocked;
+
+    public static void LockCard(CardModel card)
+    {
+        States.GetOrCreateValue(card).IsLocked = true;
+    }
+
+    public static void MarkUnplayableThisTurn(CardModel card, int roundNumber)
+    {
+        States.GetOrCreateValue(card).UnplayableTurnRound = roundNumber;
+    }
+
+    public static bool IsUnplayableThisTurn(CardModel card)
+    {
+        if (!States.TryGetValue(card, out var s) || s.UnplayableTurnRound < 0)
+            return false;
+        int round = card.CombatState?.RoundNumber ?? card.Owner?.Creature.CombatState?.RoundNumber ?? -1;
+        return s.UnplayableTurnRound == round;
     }
 
     public static bool IsModified(CardModel card) =>
@@ -290,6 +342,41 @@ internal static class PackmasterCardModifierPatches
         }
     }
 
+    [HarmonyPatch(typeof(CardModel), nameof(CardModel.CanPlay),
+        new[] { typeof(UnplayableReason), typeof(AbstractModel) },
+        new[] { ArgumentType.Out, ArgumentType.Out })]
+    [HarmonyPostfix]
+    private static void CanPlayPostfix(
+        CardModel __instance,
+        ref UnplayableReason reason,
+        ref AbstractModel? preventer,
+        ref bool __result)
+    {
+        if (!PackmasterCardModifiers.TryGet(__instance, out var state) || state is null)
+            return;
+
+        bool blockedByUs = state.IsLocked || PackmasterCardModifiers.IsUnplayableThisTurn(__instance);
+        if (state.IsOccult)
+        {
+            if (!__result || blockedByUs)
+            {
+                state.PlayedViaOccult = true;
+                reason = UnplayableReason.None;
+                preventer = null;
+                __result = true;
+            }
+            else
+            {
+                state.PlayedViaOccult = false;
+            }
+        }
+        else if (blockedByUs)
+        {
+            reason |= UnplayableReason.BlockedByHook;
+            __result = false;
+        }
+    }
+
     [HarmonyPatch(typeof(Hook), nameof(Hook.ModifyCardPlayResultLocation))]
     [HarmonyPostfix]
     private static void ModifyCardPlayResultLocationPostfix(
@@ -297,21 +384,30 @@ internal static class PackmasterCardModifierPatches
         CardModel card,
         ref CardLocation __result)
     {
-        if (PackmasterCardModifiers.TryGet(card, out var state)
-            && state is { HasPersist: true }
-            && card.Type != CardType.Power
-            && __result.pileType == PileType.Discard)
+        if (PackmasterCardModifiers.TryGet(card, out var state) && state is not null)
         {
-            int round = combatState.RoundNumber;
-            if (state.PersistTurnRound != round)
+            if (state.IsOccult && state.PlayedViaOccult)
             {
-                state.PersistTurnRound = round;
-                state.PersistPlaysThisTurn = 0;
+                state.PlayedViaOccult = false;
+                __result.pileType = PileType.Exhaust;
+                return;
             }
-            if (state.PersistPlaysThisTurn < 1)
+
+            if (state.HasPersist
+                && card.Type != CardType.Power
+                && __result.pileType == PileType.Discard)
             {
-                state.PersistPlaysThisTurn++;
-                __result.pileType = PileType.Hand;
+                int round = combatState.RoundNumber;
+                if (state.PersistTurnRound != round)
+                {
+                    state.PersistTurnRound = round;
+                    state.PersistPlaysThisTurn = 0;
+                }
+                if (state.PersistPlaysThisTurn < 1)
+                {
+                    state.PersistPlaysThisTurn++;
+                    __result.pileType = PileType.Hand;
+                }
             }
         }
     }
@@ -362,7 +458,10 @@ internal static class PackmasterCardModifierPatches
             || state.ReduceDebuffsOnPlay > 0
             || state.RollD6OnPlay > 0
             || state.EnergyNextTurnOnPlay > 0
-            || state.TempStrengthOnPlay > 0;
+            || state.TempStrengthOnPlay > 0
+            || state.MutableDamage > 0
+            || state.MutableBlock > 0
+            || state.MutableTransmuteSelf;
 
         if (hasWork)
         {
@@ -462,6 +561,25 @@ internal static class PackmasterCardModifierPatches
             copy.EnergyCost.SetThisTurnOrUntilPlayed(0);
             var target = cardPlay.Target is { IsAlive: true } ? cardPlay.Target : combatState.HittableEnemies.FirstOrDefault();
             await CardCmd.AutoPlay(choiceContext, copy, target, AutoPlayType.Default, skipXCapture: false, skipCardPileVisuals: true);
+        }
+
+        if (state.MutableBlock > 0)
+        {
+            await CreatureCmd.GainBlock(owner.Creature, state.MutableBlock, ValueProp.Move, null);
+        }
+
+        if (state.MutableDamage > 0 && !CombatManager.Instance.IsOverOrEnding)
+        {
+            var target = cardPlay.Target is { IsAlive: true } ? cardPlay.Target : combatState.HittableEnemies.FirstOrDefault();
+            if (target is not null)
+            {
+                await CreatureCmd.Damage(choiceContext, [target], state.MutableDamage, ValueProp.Move, dealer: owner.Creature, cardSource: cardPlay.Card, cardPlay: cardPlay);
+            }
+        }
+
+        if (state.MutableTransmuteSelf && !CombatManager.Instance.IsOverOrEnding && cardPlay.Card.Type != CardType.Power)
+        {
+            await TransmuteHelper.TransmuteCardAsync(choiceContext, owner, cardPlay.Card, PileType.Discard, removeOld: true);
         }
     }
 }

@@ -27,15 +27,20 @@ using Packmaster.Cards.MadScience;
 using Packmaster.Cards.Marisa;
 using Packmaster.Cards.Orb;
 using Packmaster.Cards.Prismatic;
+using Packmaster.Cards.Psychic;
 using Packmaster.Cards.Quiet;
 using Packmaster.Cards.Replicators;
+using Packmaster.Cards.RingOfPain;
 using Packmaster.Cards.Shaman;
 using Packmaster.Cards.Strikes;
 using Packmaster.Cards.Summons;
 using Packmaster.Cards.Thievery;
+using Packmaster.Cards.Transmutation;
 using Packmaster.Cards.Utility;
 using Packmaster.Cards.Warden;
 using Packmaster.Cards.Warlock;
+using Packmaster.Cards.Weapons;
+using Packmaster.Cards.WomanInBlue;
 
 namespace Packmaster.Packs;
 
@@ -79,6 +84,11 @@ public static class PackDefinitions
     public const string OrbId = "Orb";
     public const string SummonsId = "Summons";
     public const string DragonwrathId = "Dragonwrath";
+    public const string PsychicId = "Psychic";
+    public const string RingOfPainId = "RingOfPain";
+    public const string TransmutationId = "Transmutation";
+    public const string WeaponsId = "Weapons";
+    public const string WomanInBlueId = "WomanInBlue";
 
     public static void RegisterAll()
     {
@@ -726,6 +736,91 @@ public static class PackDefinitions
                 typeof(SacredTrial),
                 typeof(SearingLight),
                 typeof(WeightOfContrition),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: PsychicId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Brainwave),
+                typeof(DeepDream),
+                typeof(Gravity),
+                typeof(MalleableFire),
+                typeof(OneIsEnough),
+                typeof(PhantomStep),
+                typeof(PsychicCurse),
+                typeof(Repel),
+                typeof(RuleCancel),
+                typeof(TelephonePole),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: RingOfPainId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Connection),
+                typeof(Fright),
+                typeof(Hollower),
+                typeof(Hound),
+                typeof(IceBeast),
+                typeof(Loombird),
+                typeof(Owl),
+                typeof(RingSlime),
+                typeof(Shackles),
+                typeof(Vision),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: TransmutationId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(AmalgamateWaters),
+                typeof(CrystalLattice),
+                typeof(CrystalResonance),
+                typeof(DimensionalIcicles),
+                typeof(Drench),
+                typeof(FrozenCapsule),
+                typeof(GhostlyMist),
+                typeof(GlacialSynthesis),
+                typeof(SearingSynthesis),
+                typeof(ViscousShell),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: WeaponsId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(ArmorUp),
+                typeof(CatONineTails),
+                typeof(DeadlyArsenal),
+                typeof(MegaUpgrade),
+                typeof(PirateHook),
+                typeof(PowderKeg),
+                typeof(ReapersScythe),
+                typeof(RearmingStrike),
+                typeof(Salvager),
+                typeof(Sword),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: WomanInBlueId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(AttackVial),
+                typeof(BlockVial),
+                typeof(ChaosVial),
+                typeof(DynamicVial),
+                typeof(ExplosiveVial),
+                typeof(FireVial),
+                typeof(MetallicVial),
+                typeof(QuickBrew),
+                typeof(ToxicVial),
+                typeof(VialOfMemory),
             ]));
     }
 }
