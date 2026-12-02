@@ -13,20 +13,25 @@ using Packmaster.Cards.Colorless;
 using Packmaster.Cards.CoreSet;
 using Packmaster.Cards.Creativity;
 using Packmaster.Cards.Distortion;
+using Packmaster.Cards.Dragonwrath;
 using Packmaster.Cards.EnergyAndEcho;
 using Packmaster.Cards.EvenOdd;
 using Packmaster.Cards.Farmer;
+using Packmaster.Cards.Gems;
 using Packmaster.Cards.GoddessOfExplosions;
 using Packmaster.Cards.GoWithTheFlow;
 using Packmaster.Cards.Hermit;
 using Packmaster.Cards.HighEnergy;
 using Packmaster.Cards.Legacy;
+using Packmaster.Cards.MadScience;
 using Packmaster.Cards.Marisa;
+using Packmaster.Cards.Orb;
 using Packmaster.Cards.Prismatic;
 using Packmaster.Cards.Quiet;
 using Packmaster.Cards.Replicators;
 using Packmaster.Cards.Shaman;
 using Packmaster.Cards.Strikes;
+using Packmaster.Cards.Summons;
 using Packmaster.Cards.Thievery;
 using Packmaster.Cards.Utility;
 using Packmaster.Cards.Warden;
@@ -69,6 +74,11 @@ public static class PackDefinitions
     public const string MarisaId = "Marisa";
     public const string PrismaticId = "Prismatic";
     public const string ReplicatorsId = "Replicators";
+    public const string MadScienceId = "MadScience";
+    public const string GemsId = "Gems";
+    public const string OrbId = "Orb";
+    public const string SummonsId = "Summons";
+    public const string DragonwrathId = "Dragonwrath";
 
     public static void RegisterAll()
     {
@@ -631,6 +641,91 @@ public static class PackDefinitions
                 typeof(ReduceOverhead),
                 typeof(SmallAdaptation),
                 typeof(Xpansion),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: MadScienceId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Attach),
+                typeof(Cheapen),
+                typeof(Discombobulate),
+                typeof(Enhance),
+                typeof(Expand),
+                typeof(Fortify),
+                typeof(Improve),
+                typeof(Piratify),
+                typeof(Sharpen),
+                typeof(Winterize),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: GemsId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(CleanseGem),
+                typeof(DiceGem),
+                typeof(DrawGem),
+                typeof(EnergyGem),
+                typeof(FrostGem),
+                typeof(LightningGem),
+                typeof(OccultGem),
+                typeof(PersistGem),
+                typeof(RetainGem),
+                typeof(TempStrengthGem),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: OrbId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Allocate),
+                typeof(Augment),
+                typeof(Charge),
+                typeof(Emptiness),
+                typeof(Fear),
+                typeof(IcicleCrash),
+                typeof(MaterialBoost),
+                typeof(PmConsume),
+                typeof(Stockpile),
+                typeof(Thunderstruck),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: SummonsId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Ambush),
+                typeof(Elephant),
+                typeof(FireSpirit),
+                typeof(Leprechaun),
+                typeof(Pandas),
+                typeof(Porcupine),
+                typeof(RainbowLouse),
+                typeof(Specialist),
+                typeof(SwarmOfBees),
+                typeof(Wolves),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: DragonwrathId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Absolution),
+                typeof(ChainsOfTruth),
+                typeof(Condemn),
+                typeof(HolyWrath),
+                typeof(JudgementDay),
+                typeof(PenanceShock),
+                typeof(RazorWind),
+                typeof(SacredTrial),
+                typeof(SearingLight),
+                typeof(WeightOfContrition),
             ]));
     }
 }

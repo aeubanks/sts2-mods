@@ -6,11 +6,17 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Models.Orbs;
+using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Cards.Basics;
 using Packmaster.Cards.Claw;
+using Packmaster.Cards.Legacy;
+using Packmaster.Powers;
 
 namespace Packmaster.Core;
 
@@ -28,6 +34,23 @@ public sealed class CardModState
     public int MakeGhostClawCount;
     public int ExtraPlayCount;
     public int KillerQueenDamage;
+
+    // Mad Science & Gems modifiers
+    public bool IsModified;
+    public int BonusBlockOnPlay;
+    public int DrawCardsOnPlay;
+    public int ChannelFrostOnPlay;
+    public int ChannelLightningOnPlay;
+    public int GainCannonballOnPlay;
+    public bool CannonballUpgraded;
+    public CardModel? AbsorbedCard;
+    public int ReduceDebuffsOnPlay;
+    public int RollD6OnPlay;
+    public int EnergyNextTurnOnPlay;
+    public int TempStrengthOnPlay;
+    public bool HasPersist;
+    public int PersistTurnRound = -1;
+    public int PersistPlaysThisTurn;
 }
 
 public static class PackmasterCardModifiers
@@ -57,6 +80,27 @@ public static class PackmasterCardModifiers
         dst.MakeGhostClawCount = src.MakeGhostClawCount;
         dst.ExtraPlayCount = src.ExtraPlayCount;
         dst.KillerQueenDamage = src.KillerQueenDamage;
+        dst.IsModified = src.IsModified;
+        dst.BonusBlockOnPlay = src.BonusBlockOnPlay;
+        dst.DrawCardsOnPlay = src.DrawCardsOnPlay;
+        dst.ChannelFrostOnPlay = src.ChannelFrostOnPlay;
+        dst.ChannelLightningOnPlay = src.ChannelLightningOnPlay;
+        dst.GainCannonballOnPlay = src.GainCannonballOnPlay;
+        dst.CannonballUpgraded = src.CannonballUpgraded;
+        dst.AbsorbedCard = src.AbsorbedCard;
+        dst.ReduceDebuffsOnPlay = src.ReduceDebuffsOnPlay;
+        dst.RollD6OnPlay = src.RollD6OnPlay;
+        dst.EnergyNextTurnOnPlay = src.EnergyNextTurnOnPlay;
+        dst.TempStrengthOnPlay = src.TempStrengthOnPlay;
+        dst.HasPersist = src.HasPersist;
+    }
+
+    public static bool IsModified(CardModel card) =>
+        States.TryGetValue(card, out var s) && s.IsModified;
+
+    public static void MarkModified(CardModel card)
+    {
+        States.GetOrCreateValue(card).IsModified = true;
     }
 
     public static bool IsColorlessCard(CardModel card) =>
@@ -135,10 +179,25 @@ public static class PackmasterCardModifiers
     public static bool IsCurseOrStatus(CardModel card) =>
         card.Type is CardType.Curse or CardType.Status;
 
-    /// <summary>
-    /// Upgrades a card <paramref name="times"/> times, even beyond <see cref="CardModel.MaxUpgradeLevel"/>
-    /// (for Simplify, BasicHit, BlacksmithsPack SuperUpgrade, etc.).
-    /// </summary>
+    public static async Task ReduceDebuffsAsync(PlayerChoiceContext choiceContext, Creature target, int amount)
+    {
+        if (amount <= 0 || !target.IsAlive)
+            return;
+
+        foreach (var power in target.Powers.Where(p => p.Type == PowerType.Debuff).ToList())
+        {
+            if (power.Amount > 0)
+            {
+                await PowerCmd.ModifyAmount(choiceContext, power, -Math.Min(power.Amount, amount), target, null);
+            }
+            else if (power.Amount < 0)
+            {
+                int delta = Math.Min(-power.Amount, amount);
+                await PowerCmd.ModifyAmount(choiceContext, power, delta, target, null);
+            }
+        }
+    }
+
     public static void ForceUpgrade(CardModel card, int times = 1)
     {
         if (times <= 0 || card.MaxUpgradeLevel <= 0)
@@ -176,7 +235,6 @@ public static class PackmasterCardModifiers
         if (amount <= 0 || owner.PlayerCombatState is not { } pcs)
             return;
 
-        // Matches StS 1 AbstractClawCard.ClawUp: buffs all Claw attacks in hand, draw, and discard.
         IEnumerable<CardModel> cards = pcs.Hand.Cards
             .Concat(pcs.DrawPile.Cards)
             .Concat(pcs.DiscardPile.Cards);
@@ -197,6 +255,16 @@ public static class PackmasterCardModifiers
 [HarmonyPatch]
 internal static class PackmasterCardModifierPatches
 {
+    [HarmonyPatch(typeof(AbstractModel), nameof(AbstractModel.MutableClone))]
+    [HarmonyPostfix]
+    private static void MutableClonePostfix(AbstractModel __instance, AbstractModel __result)
+    {
+        if (__instance is CardModel src && __result is CardModel dst)
+        {
+            PackmasterCardModifiers.CopyModifiers(src, dst);
+        }
+    }
+
     [HarmonyPatch(typeof(CardModel), nameof(CardModel.Tags), MethodType.Getter)]
     [HarmonyPostfix]
     private static void TagsPostfix(CardModel __instance, ref IEnumerable<CardTag> __result)
@@ -222,6 +290,56 @@ internal static class PackmasterCardModifierPatches
         }
     }
 
+    [HarmonyPatch(typeof(Hook), nameof(Hook.ModifyCardPlayResultLocation))]
+    [HarmonyPostfix]
+    private static void ModifyCardPlayResultLocationPostfix(
+        ICombatState combatState,
+        CardModel card,
+        ref CardLocation __result)
+    {
+        if (PackmasterCardModifiers.TryGet(card, out var state)
+            && state is { HasPersist: true }
+            && card.Type != CardType.Power
+            && __result.pileType == PileType.Discard)
+        {
+            int round = combatState.RoundNumber;
+            if (state.PersistTurnRound != round)
+            {
+                state.PersistTurnRound = round;
+                state.PersistPlaysThisTurn = 0;
+            }
+            if (state.PersistPlaysThisTurn < 1)
+            {
+                state.PersistPlaysThisTurn++;
+                __result.pileType = PileType.Hand;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardExhausted))]
+    [HarmonyPostfix]
+    private static void AfterCardExhaustedPostfix(
+        ICombatState combatState,
+        PlayerChoiceContext choiceContext,
+        CardModel card,
+        ref Task __result)
+    {
+        if (PackmasterCardModifiers.TryGet(card, out var state) && state?.AbsorbedCard is { } absorbed)
+        {
+            state.AbsorbedCard = null;
+            __result = ReturnAbsorbedCardAsync(__result, combatState, card.Owner, absorbed);
+        }
+    }
+
+    private static async Task ReturnAbsorbedCardAsync(Task original, ICombatState combatState, Player? owner, CardModel absorbed)
+    {
+        await original;
+        if (owner is null || !owner.Creature.IsAlive || CombatManager.Instance.IsOverOrEnding)
+            return;
+        var copy = combatState.CloneCard(absorbed);
+        await CardPileCmd.AddGeneratedCardToCombat(copy, PileType.Hand, owner);
+    }
+
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterCardPlayed))]
     [HarmonyPostfix]
     private static void AfterCardPlayedPostfix(
@@ -230,11 +348,25 @@ internal static class PackmasterCardModifierPatches
         CardPlay cardPlay,
         ref Task __result)
     {
-        int ghostCount = PackmasterCardModifiers.GetMakeGhostClawCount(cardPlay.Card);
-        int killerQueenDmg = PackmasterCardModifiers.GetKillerQueenDamage(cardPlay.Card);
-        if (ghostCount > 0 || killerQueenDmg > 0)
+        if (!PackmasterCardModifiers.TryGet(cardPlay.Card, out var state) || state is null)
+            return;
+
+        bool hasWork = state.MakeGhostClawCount > 0
+            || state.KillerQueenDamage > 0
+            || state.BonusBlockOnPlay > 0
+            || state.DrawCardsOnPlay > 0
+            || state.ChannelFrostOnPlay > 0
+            || state.ChannelLightningOnPlay > 0
+            || state.GainCannonballOnPlay > 0
+            || state.AbsorbedCard is not null
+            || state.ReduceDebuffsOnPlay > 0
+            || state.RollD6OnPlay > 0
+            || state.EnergyNextTurnOnPlay > 0
+            || state.TempStrengthOnPlay > 0;
+
+        if (hasWork)
         {
-            __result = RunCardPlayModifiersAsync(__result, combatState, choiceContext, cardPlay.Card.Owner, ghostCount, killerQueenDmg);
+            __result = RunCardPlayModifiersAsync(__result, combatState, choiceContext, cardPlay, state);
         }
     }
 
@@ -242,15 +374,15 @@ internal static class PackmasterCardModifierPatches
         Task original,
         ICombatState combatState,
         PlayerChoiceContext choiceContext,
-        Player? owner,
-        int ghostCount,
-        int killerQueenDmg)
+        CardPlay cardPlay,
+        CardModState state)
     {
         await original;
+        var owner = cardPlay.Card.Owner;
         if (owner is null || !owner.Creature.IsAlive || CombatManager.Instance.IsOverOrEnding)
             return;
 
-        if (killerQueenDmg > 0)
+        if (state.KillerQueenDamage > 0)
         {
             var enemies = combatState.HittableEnemies.ToList();
             if (enemies.Count > 0)
@@ -258,20 +390,78 @@ internal static class PackmasterCardModifierPatches
                 await CreatureCmd.Damage(
                     choiceContext,
                     enemies,
-                    killerQueenDmg,
-                    MegaCrit.Sts2.Core.ValueProps.ValueProp.Unpowered,
+                    state.KillerQueenDamage,
+                    ValueProp.Unpowered,
                     dealer: owner.Creature,
                     cardSource: null,
                     cardPlay: null);
             }
         }
 
-        for (int i = 0; i < ghostCount; i++)
+        for (int i = 0; i < state.MakeGhostClawCount; i++)
         {
             if (CombatManager.Instance.IsOverOrEnding || !owner.Creature.IsAlive)
                 break;
             var ghost = combatState.CreateCard<GhostClaw>(owner);
             await CardPileCmd.AddGeneratedCardToCombat(ghost, PileType.Hand, owner);
+        }
+
+        if (state.BonusBlockOnPlay > 0)
+        {
+            await CreatureCmd.GainBlock(owner.Creature, state.BonusBlockOnPlay, ValueProp.Unpowered, null);
+        }
+
+        if (state.DrawCardsOnPlay > 0)
+        {
+            await CardPileCmd.Draw(choiceContext, state.DrawCardsOnPlay, owner);
+        }
+
+        for (int i = 0; i < state.ChannelFrostOnPlay; i++)
+        {
+            await OrbCmd.Channel<FrostOrb>(choiceContext, owner);
+        }
+
+        for (int i = 0; i < state.ChannelLightningOnPlay; i++)
+        {
+            await OrbCmd.Channel<LightningOrb>(choiceContext, owner);
+        }
+
+        for (int i = 0; i < state.GainCannonballOnPlay; i++)
+        {
+            var cb = combatState.CreateCard<Cannonball>(owner);
+            if (state.CannonballUpgraded)
+            {
+                CardCmd.Upgrade(cb);
+            }
+            await CardPileCmd.AddGeneratedCardToCombat(cb, PileType.Hand, owner);
+        }
+
+        if (state.ReduceDebuffsOnPlay > 0)
+        {
+            await PackmasterCardModifiers.ReduceDebuffsAsync(choiceContext, owner.Creature, state.ReduceDebuffsOnPlay);
+        }
+
+        if (state.RollD6OnPlay > 0)
+        {
+            await DiceHelper.RollDiceAsync(choiceContext, owner, 6, state.RollD6OnPlay);
+        }
+
+        if (state.EnergyNextTurnOnPlay > 0)
+        {
+            await PowerCmd.Apply<EnergyNextTurnPower>(choiceContext, owner.Creature, state.EnergyNextTurnOnPlay, owner.Creature, null);
+        }
+
+        if (state.TempStrengthOnPlay > 0)
+        {
+            await PowerCmd.Apply<FlexPotionPower>(choiceContext, owner.Creature, state.TempStrengthOnPlay, owner.Creature, null);
+        }
+
+        if (state.AbsorbedCard is { } absorbed && !CombatManager.Instance.IsOverOrEnding)
+        {
+            var copy = combatState.CloneCard(absorbed);
+            copy.EnergyCost.SetThisTurnOrUntilPlayed(0);
+            var target = cardPlay.Target is { IsAlive: true } ? cardPlay.Target : combatState.HittableEnemies.FirstOrDefault();
+            await CardCmd.AutoPlay(choiceContext, copy, target, AutoPlayType.Default, skipXCapture: false, skipCardPileVisuals: true);
         }
     }
 }

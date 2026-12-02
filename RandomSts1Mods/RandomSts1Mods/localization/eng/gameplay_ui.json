@@ -167,5 +167,15 @@
   "PACKMASTER-PACK_PRISMATIC.title": "Prismatic",
   "PACKMASTER-PACK_PRISMATIC.description": "Generate and empower cards of different colors.",
   "PACKMASTER-PACK_REPLICATORS.title": "Replicators",
-  "PACKMASTER-PACK_REPLICATORS.description": "Multiply your cards and duplicate plays for huge decks full of value."
+  "PACKMASTER-PACK_REPLICATORS.description": "Multiply your cards and duplicate plays for huge decks full of value.",
+  "PACKMASTER-PACK_MADSCIENCE.title": "Mad Science!",
+  "PACKMASTER-PACK_MADSCIENCE.description": "Modify your cards mid-combat with wild bonus effects!",
+  "PACKMASTER-PACK_GEMS.title": "Jeweler's Kit",
+  "PACKMASTER-PACK_GEMS.description": "0-cost Gems that can be socketed into 1+ cost cards at Rest Sites.",
+  "PACKMASTER-PACK_ORB.title": "Orbs",
+  "PACKMASTER-PACK_ORB.description": "Channel, expand, and evoke powerful Orbs including Oblivion.",
+  "PACKMASTER-PACK_SUMMONS.title": "Summoner's Menagerie",
+  "PACKMASTER-PACK_SUMMONS.description": "Summon a menagerie of quirky companion Orbs — and an Elephant.",
+  "PACKMASTER-PACK_DRAGONWRATH.title": "Dragonwrath",
+  "PACKMASTER-PACK_DRAGONWRATH.description": "Wield divine Penance, Confession, and radiant Light Orbs."
 }

@@ -17,6 +17,7 @@ public class ThePackmaster : PlaceholderCharacterModel
     public override Color NameColor => CharacterColor;
     public override CharacterGender Gender => CharacterGender.Neutral;
     public override int StartingHp => 75;
+    public override int BaseOrbSlotCount => 3;
 
     public override IEnumerable<CardModel> StartingDeck =>
     [

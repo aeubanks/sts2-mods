@@ -3,9 +3,11 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
+using MegaCrit.Sts2.Core.Entities.RestSite;
 using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
+using Packmaster.Cards.Gems;
 
 namespace Packmaster.Relics;
 
@@ -44,5 +46,18 @@ public sealed class HandyHaversack : PackmasterRelic
             Flash();
             await PlayerCmd.GainEnergy(DynamicVars.Energy.BaseValue, Owner);
         }
+    }
+
+    public override bool TryModifyRestSiteOptions(Player player, ICollection<RestSiteOption> options)
+    {
+        if (player != Owner)
+            return false;
+        if (!player.Deck.Cards.Any(c => c is PackmasterGemCard))
+            return false;
+        if (options.OfType<PackmasterSocketGemRestSiteOption>().Any())
+            return false;
+
+        options.Add(new PackmasterSocketGemRestSiteOption(player));
+        return true;
     }
 }
