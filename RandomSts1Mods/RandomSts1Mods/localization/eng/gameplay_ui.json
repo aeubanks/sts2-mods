@@ -127,5 +127,15 @@
   "DOWNFALL-COLLECTOR_TORCHHEAD.description": "While you have [gold]Temp HP[/gold], your Torchhead triggers its gained effects whenever you play an Attack.",
   "DOWNFALL-COLLECTOR_COLLECTION_STATUS.title": "Essence & Collection",
   "DOWNFALL-COLLECTOR_COLLECTION_STATUS.description": "Essence: [blue]{Essence}[/blue]\nCollected cards: [blue]{Count}[/blue]\nSpend [blue]3[/blue] Essence after combat to claim a [gold]Collected[/gold] card.",
-  "DOWNFALL-COLLECTIBLE_REWARD.description": "Collect [gold]{CardName}[/gold] ([blue]{Cost}[/blue] Essence)"
+  "DOWNFALL-COLLECTIBLE_REWARD.description": "Collect [gold]{CardName}[/gold] ([blue]{Cost}[/blue] Essence)",
+  "PACKMASTER-PACK_BASICS.title": "Basics",
+  "PACKMASTER-PACK_BASICS.description": "A pack centered around very Basic cards, super-upgrading starters, and amplifying Rummage and Cardistry.",
+  "PACKMASTER-PACK_STRIKES.title": "Strikes? STRIKES!",
+  "PACKMASTER-PACK_STRIKES.description": "Deal 6 damage. Turn Attacks into Strikes and stack relentless Strike payoffs.",
+  "PACKMASTER-PACK_CLAW.title": "Claw Pack",
+  "PACKMASTER-PACK_CLAW.description": "A full pack of Claws that Sharpen each other, spawn Ghost Claws, and brew Claw potions.",
+  "PACKMASTER-PACK_BARDINSPIRE.title": "Bardic Inspiration",
+  "PACKMASTER-PACK_BARDINSPIRE.description": "A collection of Bard cards to grant additive Inspiration multipliers and Temporary HP.",
+  "PACKMASTER-PACK_BELLORD.title": "Bellord",
+  "PACKMASTER-PACK_BELLORD.description": "Clobber foes with cursed bell cards and turn Curses and Statuses into massive payoffs."
 }

@@ -1,5 +1,9 @@
+using Packmaster.Cards.BardInspire;
+using Packmaster.Cards.Basics;
 using Packmaster.Cards.Batter;
+using Packmaster.Cards.Bellord;
 using Packmaster.Cards.BitingCold;
+using Packmaster.Cards.Claw;
 using Packmaster.Cards.CoreSet;
 using Packmaster.Cards.Distortion;
 using Packmaster.Cards.EnergyAndEcho;
@@ -9,6 +13,7 @@ using Packmaster.Cards.Hermit;
 using Packmaster.Cards.HighEnergy;
 using Packmaster.Cards.Quiet;
 using Packmaster.Cards.Shaman;
+using Packmaster.Cards.Strikes;
 using Packmaster.Cards.Warden;
 using Packmaster.Cards.Warlock;
 
@@ -29,6 +34,11 @@ public static class PackDefinitions
     public const string FarmerId = "Farmer";
     public const string HermitId = "Hermit";
     public const string DistortionId = "Distortion";
+    public const string BasicsId = "Basics";
+    public const string StrikesId = "Strikes";
+    public const string ClawId = "Claw";
+    public const string BardInspireId = "BardInspire";
+    public const string BellordId = "Bellord";
 
     public static void RegisterAll()
     {
@@ -251,6 +261,91 @@ public static class PackDefinitions
                 typeof(Shatter),
                 typeof(Srke),
                 typeof(Static),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: BasicsId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(BackToBasic),
+                typeof(BasicHit),
+                typeof(BasicWave),
+                typeof(ConjureDefends),
+                typeof(FamiliarKit),
+                typeof(LoseIt),
+                typeof(OckhamsRazor),
+                typeof(SimpleTrick),
+                typeof(SimplifiedStrike),
+                typeof(Simplify),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: StrikesId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Backstrike),
+                typeof(DifferentStrikes),
+                typeof(LightningStrike),
+                typeof(PenaltyStrike),
+                typeof(StrikeABargain),
+                typeof(StrikeDummyJr),
+                typeof(StrikeOfGenius),
+                typeof(StrikeOfLuck),
+                typeof(StrikeOfMidnight),
+                typeof(WorkersStrike),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: ClawId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Alclawmize),
+                typeof(ClawForOne),
+                typeof(CloakAndClaw),
+                typeof(Conclawd),
+                typeof(InfiniteClaws),
+                typeof(MutateClaw),
+                typeof(PMClaw),
+                typeof(SearingClaw),
+                typeof(TalkToTheClaw),
+                typeof(TwinClaw),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: BardInspireId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(EchoEcho),
+                typeof(EnGarde),
+                typeof(Heroism),
+                typeof(InspiringSong),
+                typeof(LifeDrain),
+                typeof(MagnumOpus),
+                typeof(Shifting),
+                typeof(Sift),
+                typeof(SplendidForm),
+                typeof(ThickOfTheFight),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: BellordId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Clang),
+                typeof(Cuckoo),
+                typeof(Dong),
+                typeof(LikeClockwork),
+                typeof(Midnight),
+                typeof(Reverberation),
+                typeof(RingTheBell),
+                typeof(SavedByTheBell),
+                typeof(TimeOut),
+                typeof(VoDo),
             ]));
     }
 }

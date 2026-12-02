@@ -84,5 +84,13 @@
   "DOWNFALL-RESERVE_POTION.title": "Reserve Potion",
   "DOWNFALL-RESERVE_POTION.description": "Gain [blue]{Reserves}[/blue] {Reserves:plural:[gold]Reserve[/gold]|[gold]Reserves[/gold]}.",
   "DOWNFALL-DEBUFF_DOUBLE_POTION.title": "Embalming Oils",
-  "DOWNFALL-DEBUFF_DOUBLE_POTION.description": "{ExtraCopies:plural:Double the target's debuffs.|Add [blue]{}[/blue]x the target's current debuffs.}"
+  "DOWNFALL-DEBUFF_DOUBLE_POTION.description": "{ExtraCopies:plural:Double the target's debuffs.|Add [blue]{}[/blue]x the target's current debuffs.}",
+  "PACKMASTER-ATTACK_POTION_BUT_CLAW.title": "Clawtack Potion",
+  "PACKMASTER-ATTACK_POTION_BUT_CLAW.description": "Choose [blue]1[/blue] of [blue]3[/blue] random Attacks to add to your [gold]Hand[/gold] costing [blue]0[/blue] this turn. It counts as a [gold]Claw[/gold] and adds a [gold]Ghost Claw[/gold] when played.",
+  "PACKMASTER-CLAW_POWER_POTION.title": "Sharpening Oil",
+  "PACKMASTER-CLAW_POWER_POTION.description": "All Attacks in your [gold]Hand[/gold] count as [gold]Claws[/gold]. [gold]Sharpen[/gold] [blue]{Sharpen}[/blue].",
+  "PACKMASTER-DRAW_CLAWS_POTION.title": "Swifter Potion",
+  "PACKMASTER-DRAW_CLAWS_POTION.description": "Draw [blue]{Cards}[/blue] cards. For each [gold]Claw[/gold] drawn, draw another card.",
+  "PACKMASTER-GENERATE_CLAWS_POTION.title": "Bottled Claws",
+  "PACKMASTER-GENERATE_CLAWS_POTION.description": "Add [blue]{Cards}[/blue] [gold]Claws[/gold] to your [gold]Hand[/gold]."
 }

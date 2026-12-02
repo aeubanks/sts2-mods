@@ -54,7 +54,7 @@ using Packmaster.Relics;
 
 namespace Packmaster.Testing;
 
-internal static class PackmasterAutoTestRunner
+internal static partial class PackmasterAutoTestRunner
 {
     private static int _unhandledErrors;
     private static ICardSelector _activeCardSelector = new AutoSlayCardSelector(new Rng(1));
@@ -69,6 +69,8 @@ internal static class PackmasterAutoTestRunner
             IReadOnlyList<CardRewardAlternative> alternatives) =>
             _activeCardSelector.GetSelectedCardReward(options, alternatives);
     }
+
+    static partial void RegisterAdditionalPackTests(List<(string Name, Func<Task> Run)> tests);
 
     public static void Start()
     {
@@ -112,7 +114,23 @@ internal static class PackmasterAutoTestRunner
             SaveManager.Instance.PrefsSave.FastMode = FastModeType.Instant;
 
             var filter = System.Environment.GetEnvironmentVariable("PACKMASTER_AUTOTEST_FILTER");
-            (string Name, Func<Task> Run)[] tests =
+            var shardSpec = System.Environment.GetEnvironmentVariable("PACKMASTER_AUTOTEST_SHARD");
+            int shardIndex = 0;
+            int shardCount = 1;
+            if (!string.IsNullOrWhiteSpace(shardSpec))
+            {
+                var parts = shardSpec.Split('/');
+                if (parts.Length == 2
+                    && int.TryParse(parts[0], out int idx)
+                    && int.TryParse(parts[1], out int cnt)
+                    && cnt > 0 && idx >= 0 && idx < cnt)
+                {
+                    shardIndex = idx;
+                    shardCount = cnt;
+                }
+            }
+
+            List<(string Name, Func<Task> Run)> tests =
             [
                 ("ModelDbAssetsAndLocIntegrity", TestModelDbAssetsAndLocIntegrity),
                 ("CharacterVisualsRuntime", TestCharacterVisualsRuntime),
@@ -137,10 +155,15 @@ internal static class PackmasterAutoTestRunner
                 ("HermitPackInCombat", TestHermitPackInCombat),
                 ("DistortionPackInCombat", TestDistortionPackInCombat),
             ];
+            RegisterAdditionalPackTests(tests);
 
+            int matchedIndex = 0;
             foreach (var (name, run) in tests)
             {
                 if (!string.IsNullOrEmpty(filter) && !name.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                int thisIndex = matchedIndex++;
+                if (shardCount > 1 && thisIndex % shardCount != shardIndex)
                     continue;
 
                 var errorsBefore = Volatile.Read(ref _unhandledErrors);

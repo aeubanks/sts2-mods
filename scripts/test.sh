@@ -6,43 +6,40 @@ MOD_DIR="$ROOT_DIR/RandomSts1Mods"
 STS2_DIR="${STS2_DIR:-$HOME/.local/share/Steam/steamapps/common/Slay the Spire 2}"
 STS2_BIN="$STS2_DIR/SlayTheSpire2"
 DEPLOY_DIR="$STS2_DIR/mods/RandomSts1Mods"
-HEADLESS_SETTINGS="$HOME/.local/share/SlayTheSpire2/default/1/settings.save"
 
 export DOTNET_ROOT="$HOME/.dotnet"
 export PATH="$HOME/.dotnet:$HOME/.dotnet/tools:$PATH"
 
 FORCE_PACK=0
-for arg in "$@"; do
-  case "$arg" in
-    --pack) FORCE_PACK=1 ;;
-    *) echo "Unknown arg: $arg" >&2; exit 2 ;;
+FILTER="${PACKMASTER_AUTOTEST_FILTER:-}"
+JOBS="${PACKMASTER_AUTOTEST_JOBS:-}"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --pack) FORCE_PACK=1; shift ;;
+    --filter)
+      if [[ $# -lt 2 ]]; then echo "Missing argument for --filter" >&2; exit 2; fi
+      FILTER="$2"; shift 2 ;;
+    --jobs|-j)
+      if [[ $# -lt 2 ]]; then echo "Missing argument for $1" >&2; exit 2; fi
+      JOBS="$2"; shift 2 ;;
+    *) echo "Unknown arg: $1" >&2; exit 2 ;;
   esac
 done
 
-# 1. Ensure isolated headless settings.save enables local mods (never touches Steam saves).
-mkdir -p "$(dirname "$HEADLESS_SETTINGS")"
-python3 - "$HEADLESS_SETTINGS" <<'PY'
-import json, os, sys
-path = sys.argv[1]
-data = {}
-if os.path.exists(path):
-    with open(path, "r", encoding="utf-8") as f:
-        data = json.load(f)
-data["seen_ea_disclaimer"] = True
-data["skip_intro_logo"] = True
-data["mod_settings"] = {
-    "mods_enabled": True,
-    "mod_list": [
-        {"id": "BaseLibCompatibilityHelper", "is_enabled": True, "source": "mods_directory"},
-        {"id": "BaseLib", "is_enabled": True, "source": "mods_directory"},
-        {"id": "RandomSts1Mods", "is_enabled": True, "source": "mods_directory"},
-    ],
-}
-with open(path, "w", encoding="utf-8") as f:
-    json.dump(data, f, indent=2)
-PY
+if [[ -z "$JOBS" ]]; then
+  if [[ -n "$FILTER" ]]; then
+    JOBS=1
+  else
+    JOBS=4
+  fi
+fi
 
-# 2. Build (fast dotnet build for code-only changes; dotnet publish when .pck needs refresh).
+if [[ ! "$JOBS" =~ ^[1-9][0-9]*$ ]]; then
+  echo "Invalid --jobs value: '$JOBS' (must be a positive integer)" >&2
+  exit 2
+fi
+
+# 1. Build (fast dotnet build for code-only changes; dotnet publish when .pck needs refresh).
 NEED_PACK=$FORCE_PACK
 PCK_FILE="$DEPLOY_DIR/RandomSts1Mods.pck"
 if [[ ! -f "$PCK_FILE" ]]; then
@@ -59,22 +56,89 @@ else
   (cd "$MOD_DIR" && dotnet build -c Debug -v minimal)
 fi
 
-# 3. Run headless game self-tests.
-LOG_FILE="$(mktemp /tmp/packmaster_autotest.XXXXXX.log)"
-trap 'rm -f "$LOG_FILE"' EXIT
+write_settings() {
+  local settings_path="$1"
+  mkdir -p "$(dirname "$settings_path")"
+  python3 - "$settings_path" <<'PY'
+import json, sys
+path = sys.argv[1]
+data = {
+    "seen_ea_disclaimer": True,
+    "skip_intro_logo": True,
+    "mod_settings": {
+        "mods_enabled": True,
+        "mod_list": [
+            {"id": "BaseLibCompatibilityHelper", "is_enabled": True, "source": "mods_directory"},
+            {"id": "BaseLib", "is_enabled": True, "source": "mods_directory"},
+            {"id": "RandomSts1Mods", "is_enabled": True, "source": "mods_directory"},
+        ],
+    },
+}
+with open(path, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2)
+PY
+}
 
-echo "[test.sh] Launching headless SlayTheSpire2 autotest..."
-set +e
-DOWNFALL_AUTOTEST=0 PACKMASTER_AUTOTEST=1 timeout --kill-after=10 150 "$STS2_BIN" --headless --force-steam=off --audio-driver Dummy >"$LOG_FILE" 2>&1
-RC=$?
-set -e
+WORK_DIR="$(mktemp -d /tmp/packmaster_autotest.XXXXXX)"
+PIDS=()
+cleanup() {
+  for pid in "${PIDS[@]}"; do
+    kill "$pid" 2>/dev/null || true
+  done
+  rm -rf "$WORK_DIR"
+}
+trap cleanup EXIT
 
-grep -E '^\[AUTOTEST\]|^\[ERROR\]' "$LOG_FILE" || true
+echo "[test.sh] Launching headless SlayTheSpire2 autotest (jobs=$JOBS${FILTER:+, filter=$FILTER})..."
+T_START=$(date +%s)
 
-if [[ "$RC" -ne 0 ]] || ! grep -q '^\[AUTOTEST\] SUMMARY: ALL PASSED' "$LOG_FILE"; then
-  echo "[test.sh] FAILED (exit=$RC). Last 60 lines of log:" >&2
-  tail -n 60 "$LOG_FILE" >&2
+LOGS=()
+for ((i = 0; i < JOBS; i++)); do
+  SHARD_XDG="$WORK_DIR/xdg_$i"
+  write_settings "$SHARD_XDG/SlayTheSpire2/default/1/settings.save"
+  LOG_FILE="$WORK_DIR/shard_$i.log"
+  LOGS+=("$LOG_FILE")
+  SHARD_SPEC=""
+  if [[ "$JOBS" -gt 1 ]]; then
+    SHARD_SPEC="$i/$JOBS"
+  fi
+  XDG_DATA_HOME="$SHARD_XDG" \
+  DOWNFALL_AUTOTEST=0 \
+  PACKMASTER_AUTOTEST=1 \
+  PACKMASTER_AUTOTEST_FILTER="$FILTER" \
+  PACKMASTER_AUTOTEST_SHARD="$SHARD_SPEC" \
+  timeout --kill-after=10 240 "$STS2_BIN" --headless --force-steam=off --audio-driver Dummy </dev/null >"$LOG_FILE" 2>&1 &
+  PIDS+=($!)
+done
+
+ANY_FAIL=0
+TOTAL_PASSED=0
+for ((i = 0; i < JOBS; i++)); do
+  set +e
+  wait "${PIDS[$i]}"
+  RC=$?
+  set -e
+  LOG_FILE="${LOGS[$i]}"
+  if [[ "$JOBS" -gt 1 ]]; then
+    echo "--- Shard $((i + 1))/$JOBS (exit=$RC) ---"
+  fi
+  grep -E '^\[AUTOTEST\]|^\[ERROR\]' "$LOG_FILE" || true
+  if [[ "$RC" -ne 0 ]] || ! grep -q '^\[AUTOTEST\] SUMMARY: ALL PASSED' "$LOG_FILE"; then
+    ANY_FAIL=1
+    echo "[test.sh] Shard $((i + 1))/$JOBS FAILED (exit=$RC). Last 40 lines of log:" >&2
+    tail -n 40 "$LOG_FILE" >&2
+  else
+    SHARD_PASS=$(grep -oE 'ALL PASSED \([0-9]+/' "$LOG_FILE" | grep -oE '[0-9]+' | head -n 1 || echo 0)
+    TOTAL_PASSED=$((TOTAL_PASSED + SHARD_PASS))
+  fi
+done
+
+T_END=$(date +%s)
+ELAPSED=$((T_END - T_START))
+
+if [[ "$ANY_FAIL" -ne 0 ]] || [[ "$TOTAL_PASSED" -le 0 ]]; then
+  echo "[test.sh] FAILED (passed=$TOTAL_PASSED) in ${ELAPSED}s" >&2
   exit 1
 fi
 
-echo "[test.sh] SUCCESS!"
+echo "[test.sh] SUCCESS! ($TOTAL_PASSED/$TOTAL_PASSED passed in ${ELAPSED}s wall-clock)"
