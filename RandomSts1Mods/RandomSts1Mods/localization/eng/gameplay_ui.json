@@ -213,5 +213,13 @@
   "PACKMASTER-PACK_DEFECT.title": "Defective Dreams",
   "PACKMASTER-PACK_DEFECT.description": "A collection of Defect cards focused on access to Orbs.",
   "PACKMASTER-PACK_WATCHER.title": "Will of the Watcher",
-  "PACKMASTER-PACK_WATCHER.description": "A collection of reliable Watcher cards (no access to Stances)."
+  "PACKMASTER-PACK_WATCHER.description": "A collection of reliable Watcher cards (no access to Stances).",
+  "PACKMASTER-PACK_ALLFORONE.title": "All For One",
+  "PACKMASTER-PACK_ALLFORONE.description": "A collection of base game cards focused on 0-costs and draw.",
+  "PACKMASTER-PACK_BULWARK.title": "Bulwark",
+  "PACKMASTER-PACK_BULWARK.description": "The greatest defensive tools of the Spire, together for the first time in one place.",
+  "PACKMASTER-PACK_POISON.title": "Toxicity",
+  "PACKMASTER-PACK_POISON.description": "A collection of Silent cards focused solely on Poison.",
+  "PACKMASTER-PACK_STATUS.title": "Statuses",
+  "PACKMASTER-PACK_STATUS.description": "Slaps roof, this deck can generate so many statuses."
 }

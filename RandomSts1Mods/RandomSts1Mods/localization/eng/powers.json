@@ -1096,5 +1096,20 @@
   "PACKMASTER-PM_MARK_POWER.smartDescription": "Whenever [gold]Pressure Points[/gold] is played, loses [blue]{Amount}[/blue] HP.",
   "PACKMASTER-PM_FASTING_POWER.title": "Fasting",
   "PACKMASTER-PM_FASTING_POWER.description": "Gain less Energy at the start of each turn.",
-  "PACKMASTER-PM_FASTING_POWER.smartDescription": "Gain [blue]{Amount}[/blue] less Energy at the start of each turn."
+  "PACKMASTER-PM_FASTING_POWER.smartDescription": "Gain [blue]{Amount}[/blue] less Energy at the start of each turn.",
+  "PACKMASTER-PM_AFTER_IMAGE_POWER.title": "After Image",
+  "PACKMASTER-PM_AFTER_IMAGE_POWER.description": "Whenever you play a card, gain Block.",
+  "PACKMASTER-PM_AFTER_IMAGE_POWER.smartDescription": "Whenever you play a card, gain [blue]{Amount}[/blue] [gold]Block[/gold].",
+  "PACKMASTER-PM_CORPSE_EXPLOSION_POWER.title": "Corpse Explosion",
+  "PACKMASTER-PM_CORPSE_EXPLOSION_POWER.description": "When this enemy dies, deal damage equal to its Max HP to ALL enemies.",
+  "PACKMASTER-PM_CORPSE_EXPLOSION_POWER.smartDescription": "When this enemy dies, deal damage equal to [blue]{Amount}[/blue]x its Max HP to ALL enemies.",
+  "PACKMASTER-TOXIC_DIP_POWER.title": "Toxic Dip",
+  "PACKMASTER-TOXIC_DIP_POWER.description": "This turn, whenever you deal unblocked attack damage, apply Poison.",
+  "PACKMASTER-TOXIC_DIP_POWER.smartDescription": "This turn, whenever you deal unblocked attack damage, apply [blue]{Amount}[/blue] [gold]Poison[/gold].",
+  "PACKMASTER-PM_EVOLVE_POWER.title": "Evolve",
+  "PACKMASTER-PM_EVOLVE_POWER.description": "Whenever you draw a Status card, draw cards.",
+  "PACKMASTER-PM_EVOLVE_POWER.smartDescription": "Whenever you draw a Status card, draw [blue]{Amount}[/blue] {Amount:plural:card|cards}.",
+  "PACKMASTER-PM_FIRE_BREATHING_POWER.title": "Fire Breathing",
+  "PACKMASTER-PM_FIRE_BREATHING_POWER.description": "Whenever you draw a Status or Curse card, deal damage to ALL enemies.",
+  "PACKMASTER-PM_FIRE_BREATHING_POWER.smartDescription": "Whenever you draw a Status or Curse card, deal [blue]{Amount}[/blue] damage to ALL enemies."
 }

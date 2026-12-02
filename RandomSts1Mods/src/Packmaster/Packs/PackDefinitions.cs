@@ -1,5 +1,6 @@
 using Packmaster.Cards.Aggression;
 using Packmaster.Cards.Alignment;
+using Packmaster.Cards.AllForOne;
 using Packmaster.Cards.Anomaly;
 using Packmaster.Cards.Arcana;
 using Packmaster.Cards.BardInspire;
@@ -9,6 +10,7 @@ using Packmaster.Cards.Bellord;
 using Packmaster.Cards.BitingCold;
 using Packmaster.Cards.Blacksmiths;
 using Packmaster.Cards.BoardGame;
+using Packmaster.Cards.Bulwark;
 using Packmaster.Cards.Claw;
 using Packmaster.Cards.Colorless;
 using Packmaster.Cards.ContentCreator;
@@ -35,6 +37,7 @@ using Packmaster.Cards.Oddities;
 using Packmaster.Cards.Orb;
 using Packmaster.Cards.Pinnacle;
 using Packmaster.Cards.Pixie;
+using Packmaster.Cards.Poison;
 using Packmaster.Cards.Prismatic;
 using Packmaster.Cards.Psychic;
 using Packmaster.Cards.Quiet;
@@ -44,6 +47,7 @@ using Packmaster.Cards.RingOfPain;
 using Packmaster.Cards.Rip;
 using Packmaster.Cards.Shaman;
 using Packmaster.Cards.Silent;
+using Packmaster.Cards.Status;
 using Packmaster.Cards.Strikes;
 using Packmaster.Cards.Summons;
 using Packmaster.Cards.Thievery;
@@ -115,6 +119,10 @@ public static class PackDefinitions
     public const string SilentId = "Silent";
     public const string DefectId = "Defect";
     public const string WatcherId = "Watcher";
+    public const string AllForOneId = "AllForOne";
+    public const string BulwarkId = "Bulwark";
+    public const string PoisonId = "Poison";
+    public const string StatusId = "Status";
 
     public static void RegisterAll()
     {
@@ -1068,6 +1076,74 @@ public static class PackDefinitions
                 typeof(PmThirdEye),
                 typeof(PmVault),
                 typeof(PmWallop),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: AllForOneId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(PmAllForOne),
+                typeof(PmBeamCell),
+                typeof(PmEscapePlan),
+                typeof(PmFinisher),
+                typeof(PmFlex),
+                typeof(PmFtl),
+                typeof(PmGoForTheEyes),
+                typeof(PmMachineLearning),
+                typeof(PmScrape),
+                typeof(PmStreamline),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: BulwarkId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(PmAfterImage),
+                typeof(PmBackflip),
+                typeof(PmConserveBattery),
+                typeof(PmEquilibrium),
+                typeof(PmJuggernaut),
+                typeof(PmSanctity),
+                typeof(PmSecondWind),
+                typeof(PmSpiritShield),
+                typeof(PmSteamBarrier),
+                typeof(PmSwivel),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: PoisonId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(PmBouncingFlask),
+                typeof(PmBurst),
+                typeof(PmCatalyst),
+                typeof(PmCorpseExplosion),
+                typeof(PmCripplingCloud),
+                typeof(PmDeadlyPoison),
+                typeof(PmMalaise),
+                typeof(PmNoxiousFumes),
+                typeof(PmPoisonedStab),
+                typeof(VenomDip),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: StatusId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(DarkerEmbrace),
+                typeof(PmEvolve),
+                typeof(PmFireBreathing),
+                typeof(PmImmolate),
+                typeof(PmOverclock),
+                typeof(PmPowerThrough),
+                typeof(PmRecklessCharge),
+                typeof(PmTrueGrit),
+                typeof(PmTurbo),
+                typeof(PmWildStrike),
             ]));
     }
 }

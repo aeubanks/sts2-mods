@@ -4,10 +4,14 @@ using MegaCrit.Sts2.Core.Models.Orbs;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Runs;
 using Packmaster.Cards;
+using Packmaster.Cards.AllForOne;
+using Packmaster.Cards.Bulwark;
 using Packmaster.Cards.Creativity;
 using Packmaster.Cards.Defect;
 using Packmaster.Cards.Ironclad;
+using Packmaster.Cards.Poison;
 using Packmaster.Cards.Silent;
+using Packmaster.Cards.Status;
 using Packmaster.Cards.Watcher;
 using Packmaster.Powers;
 
@@ -21,6 +25,10 @@ internal static partial class PackmasterAutoTestRunner
         tests.Add(("SilentPackInCombat", TestSilentPackInCombat));
         tests.Add(("DefectPackInCombat", TestDefectPackInCombat));
         tests.Add(("WatcherPackInCombat", TestWatcherPackInCombat));
+        tests.Add(("AllForOnePackInCombat", TestAllForOnePackInCombat));
+        tests.Add(("BulwarkPackInCombat", TestBulwarkPackInCombat));
+        tests.Add(("PoisonPackInCombat", TestPoisonPackInCombat));
+        tests.Add(("StatusPackInCombat", TestStatusPackInCombat));
     }
 
     private static async Task TestIroncladPackInCombat()
@@ -223,6 +231,192 @@ internal static partial class PackmasterAutoTestRunner
             combatState.CreateCard<PmSandsOfTime>(player),
             combatState.CreateCard<PmLessonLearned>(player),
             combatState.CreateCard<PmVault>(player),
+        })
+        {
+            if (pcs.Energy < 5) await PlayerCmd.GainEnergy(10, player);
+            await CardPileCmd.Add(card, PileType.Hand);
+            AutoTestAssert.True(card.TryManualPlay(card.TargetType == TargetType.AnyEnemy ? enemy : null), $"Play {card.GetType().Name}");
+            await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        }
+    }
+
+    private static async Task TestAllForOnePackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_AFO_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+
+        // BeamCell (0E) in Discard -> AllForOne returns it to Hand!
+        var beam = combatState.CreateCard<PmBeamCell>(player);
+        var afo = combatState.CreateCard<PmAllForOne>(player);
+        await CardPileCmd.Add(beam, PileType.Discard);
+        await CardPileCmd.Add(afo, PileType.Hand);
+        AutoTestAssert.True(afo.TryManualPlay(enemy), "Play PmAllForOne");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(pcs.Hand.Cards.Contains(beam), "AllForOne returned 0-cost BeamCell from Discard to Hand");
+
+        // Streamline reduces its cost 2 -> 1!
+        var sl = combatState.CreateCard<PmStreamline>(player);
+        await CardPileCmd.Add(sl, PileType.Hand);
+        AutoTestAssert.True(sl.TryManualPlay(enemy), "Play PmStreamline");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(1, sl.EnergyCost.GetResolved(), "Streamline reduced cost 2->1");
+
+        foreach (var card in new PackmasterCard[]
+        {
+            combatState.CreateCard<PmFlex>(player),
+            combatState.CreateCard<PmGoForTheEyes>(player),
+            combatState.CreateCard<PmFtl>(player),
+            combatState.CreateCard<PmEscapePlan>(player),
+            combatState.CreateCard<PmScrape>(player),
+            combatState.CreateCard<PmFinisher>(player),
+            combatState.CreateCard<PmMachineLearning>(player),
+        })
+        {
+            if (pcs.Energy < 5) await PlayerCmd.GainEnergy(10, player);
+            await CardPileCmd.Add(card, PileType.Hand);
+            AutoTestAssert.True(card.TryManualPlay(card.TargetType == TargetType.AnyEnemy ? enemy : null), $"Play {card.GetType().Name}");
+            await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        }
+    }
+
+    private static async Task TestBulwarkPackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_BULW_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+
+        // AfterImage grants +1 Block on every subsequent card play; SteamBarrier scales down 6 -> 5.
+        var ai = combatState.CreateCard<PmAfterImage>(player);
+        var sb = combatState.CreateCard<PmSteamBarrier>(player);
+        await CardPileCmd.Add(ai, PileType.Hand);
+        await CardPileCmd.Add(sb, PileType.Hand);
+        AutoTestAssert.True(ai.TryManualPlay(null), "Play PmAfterImage");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        int blkBeforeSb = player.Creature.Block;
+        AutoTestAssert.True(sb.TryManualPlay(null), "Play PmSteamBarrier with AfterImage");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(blkBeforeSb + 7, player.Creature.Block, "SteamBarrier (6) + AfterImage (1) = +7 Block");
+        AutoTestAssert.Equal(5m, sb.DynamicVars.Block.BaseValue, "SteamBarrier reduced base Block 6->5");
+
+        foreach (var card in new PackmasterCard[]
+        {
+            combatState.CreateCard<PmBackflip>(player),
+            combatState.CreateCard<PmConserveBattery>(player),
+            combatState.CreateCard<PmSwivel>(player),
+            combatState.CreateCard<PmEquilibrium>(player),
+            combatState.CreateCard<PmSanctity>(player),
+            combatState.CreateCard<PmSecondWind>(player),
+            combatState.CreateCard<PmJuggernaut>(player),
+            combatState.CreateCard<PmSpiritShield>(player),
+        })
+        {
+            if (pcs.Energy < 5) await PlayerCmd.GainEnergy(10, player);
+            await CardPileCmd.Add(card, PileType.Hand);
+            AutoTestAssert.True(card.TryManualPlay(card.TargetType == TargetType.AnyEnemy ? enemy : null), $"Play {card.GetType().Name}");
+            await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        }
+    }
+
+    private static async Task TestPoisonPackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_POIS_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+
+        // DeadlyPoison (5) + Catalyst+ (triple -> 15) + VenomDip + PoisonedStab (+3 + 2 from ToxicDip = 20)!
+        var dp = combatState.CreateCard<PmDeadlyPoison>(player);
+        var cat = combatState.CreateCard<PmCatalyst>(player);
+        CardCmd.Upgrade(cat);
+        var vd = combatState.CreateCard<VenomDip>(player);
+        var ps = combatState.CreateCard<PmPoisonedStab>(player);
+        await CardPileCmd.Add(dp, PileType.Hand);
+        await CardPileCmd.Add(cat, PileType.Hand);
+        await CardPileCmd.Add(vd, PileType.Hand);
+        await CardPileCmd.Add(ps, PileType.Hand);
+
+        AutoTestAssert.True(dp.TryManualPlay(enemy), "Play PmDeadlyPoison");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(5, enemy.GetPowerAmount<PoisonPower>(), "DeadlyPoison applied 5 Poison");
+
+        AutoTestAssert.True(cat.TryManualPlay(enemy), "Play PmCatalyst+");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(15, enemy.GetPowerAmount<PoisonPower>(), "Catalyst+ tripled Poison 5->15");
+
+        AutoTestAssert.True(vd.TryManualPlay(null), "Play VenomDip");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(ps.TryManualPlay(enemy), "Play PmPoisonedStab with ToxicDip");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(20, enemy.GetPowerAmount<PoisonPower>(), "PoisonedStab (3) + ToxicDip (2) raised Poison 15->20");
+
+        foreach (var card in new PackmasterCard[]
+        {
+            combatState.CreateCard<PmNoxiousFumes>(player),
+            combatState.CreateCard<PmBouncingFlask>(player),
+            combatState.CreateCard<PmCripplingCloud>(player),
+            combatState.CreateCard<PmMalaise>(player),
+            combatState.CreateCard<PmBurst>(player),
+            combatState.CreateCard<PmCorpseExplosion>(player),
+        })
+        {
+            if (pcs.Energy < 5) await PlayerCmd.GainEnergy(10, player);
+            await CardPileCmd.Add(card, PileType.Hand);
+            AutoTestAssert.True(card.TryManualPlay(card.TargetType == TargetType.AnyEnemy ? enemy : null), $"Play {card.GetType().Name}");
+            await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        }
+    }
+
+    private static async Task TestStatusPackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_STAT_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+
+        // Evolve + FireBreathing trigger when drawing a Status card (Wound)!
+        var evo = combatState.CreateCard<PmEvolve>(player);
+        var fb = combatState.CreateCard<PmFireBreathing>(player);
+        var oc = combatState.CreateCard<PmOverclock>(player);
+        await CardPileCmd.Add(evo, PileType.Hand);
+        await CardPileCmd.Add(fb, PileType.Hand);
+        await CardPileCmd.Add(oc, PileType.Hand);
+
+        AutoTestAssert.True(evo.TryManualPlay(null), "Play PmEvolve");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(fb.TryManualPlay(null), "Play PmFireBreathing");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var wound = combatState.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Wound>(player);
+        await CardPileCmd.Add(wound, PileType.Draw, CardPilePosition.Top);
+        int hpBeforeOc = enemy.CurrentHp;
+        AutoTestAssert.True(oc.TryManualPlay(null), "Play PmOverclock (draws Wound -> triggers FireBreathing + Evolve)");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(hpBeforeOc - 6, enemy.CurrentHp, "FireBreathing dealt 6 AoE dmg on drawing Wound");
+
+        foreach (var card in new PackmasterCard[]
+        {
+            combatState.CreateCard<PmWildStrike>(player),
+            combatState.CreateCard<PmTurbo>(player),
+            combatState.CreateCard<PmTrueGrit>(player),
+            combatState.CreateCard<PmRecklessCharge>(player),
+            combatState.CreateCard<PmPowerThrough>(player),
+            combatState.CreateCard<PmImmolate>(player),
+            combatState.CreateCard<DarkerEmbrace>(player),
         })
         {
             if (pcs.Energy < 5) await PlayerCmd.GainEnergy(10, player);
