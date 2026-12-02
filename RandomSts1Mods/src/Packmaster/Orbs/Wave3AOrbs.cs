@@ -17,6 +17,8 @@ public abstract class PackmasterOrb : DownfallOrb
     protected override string CharacterKey => "packmaster";
     public override string CustomIconPath => $"res://Packmaster/images/orbs/{IconKey}.png";
     public override bool ShowSecondaryLabel => true;
+
+    protected new decimal ModifyOrbValue(decimal val) => IsMutable ? base.ModifyOrbValue(val) : val;
 }
 
 // ============================================================================
@@ -270,6 +272,8 @@ public sealed class WolfOrb : PackmasterOrb
     {
         get
         {
+            if (!IsMutable)
+                return 1m;
             int orbCount = Owner?.PlayerCombatState?.OrbQueue.Orbs.Count ?? 0;
             return ModifyOrbValue(1m + orbCount);
         }
