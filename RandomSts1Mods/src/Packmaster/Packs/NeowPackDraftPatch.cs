@@ -51,15 +51,18 @@ internal static class NeowPackDraftPatch
         {
             if (pack.AlwaysInclude)
                 chosen.Add(pack.Id);
-            else
+            else if (PackmasterConfig.IsPackEnabled(pack.Id))
                 remaining.Add(pack);
         }
 
-        int targetCount = Math.Min(PackmasterConfig.PacksPerRun, allPacks.Count);
+        int enabledTotal = chosen.Count + remaining.Count;
+        int targetCount = Math.Min(PackmasterConfig.PacksPerRun, enabledTotal);
         int slotsToFill = targetCount - chosen.Count;
         if (slotsToFill <= 0 || remaining.Count <= slotsToFill)
         {
-            PackRunState.SetActivePacksForPlayer(owner, slotsToFill <= 0 ? chosen : allPacks.Select(p => p.Id));
+            PackRunState.SetActivePacksForPlayer(
+                owner,
+                slotsToFill <= 0 ? chosen : chosen.Concat(remaining.Select(p => p.Id)));
             return true;
         }
 

@@ -7,6 +7,7 @@ using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using Packmaster.Character;
+using Packmaster.Config;
 using Packmaster.Packs;
 
 namespace Packmaster.Relics;
@@ -19,7 +20,7 @@ internal static class PackRelicHelper
         int minSelect,
         int maxSelect)
     {
-        var allPacks = PackRegistry.AllPacks;
+        var allPacks = PackmasterConfig.GetEnabledPacks();
         if (allPacks.Count == 0)
             return;
 

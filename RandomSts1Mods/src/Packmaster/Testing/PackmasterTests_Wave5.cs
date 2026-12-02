@@ -1,5 +1,7 @@
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models.Orbs;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Runs;
@@ -13,6 +15,8 @@ using Packmaster.Cards.Poison;
 using Packmaster.Cards.Silent;
 using Packmaster.Cards.Status;
 using Packmaster.Cards.Watcher;
+using Packmaster.Config;
+using Packmaster.Packs;
 using Packmaster.Powers;
 
 namespace Packmaster.Testing;
@@ -29,6 +33,7 @@ internal static partial class PackmasterAutoTestRunner
         tests.Add(("BulwarkPackInCombat", TestBulwarkPackInCombat));
         tests.Add(("PoisonPackInCombat", TestPoisonPackInCombat));
         tests.Add(("StatusPackInCombat", TestStatusPackInCombat));
+        tests.Add(("PackFilterModConfig", TestPackFilterModConfig));
     }
 
     private static async Task TestIroncladPackInCombat()
@@ -424,5 +429,88 @@ internal static partial class PackmasterAutoTestRunner
             AutoTestAssert.True(card.TryManualPlay(card.TargetType == TargetType.AnyEnemy ? enemy : null), $"Play {card.GetType().Name}");
             await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
         }
+    }
+
+    private static Task TestPackFilterModConfig()
+    {
+        bool savedAllPacks = PackmasterConfig.AllPacksMode;
+        int savedPacksPerRun = PackmasterConfig.PacksPerRun;
+        var savedToggles = PackmasterConfig.GetPackToggleProperties()
+            .ToDictionary(kv => kv.Key, kv => (bool)(kv.Value.GetValue(null) ?? true), StringComparer.OrdinalIgnoreCase);
+
+        try
+        {
+            // 1. Verify every draftable pack has a config toggle + localized title & hover strings in settings_ui.
+            var draftable = PackRegistry.AllPacks.Where(p => !p.AlwaysInclude).ToList();
+            AutoTestAssert.Equal(59, draftable.Count, "59 draftable Packmaster packs registered");
+            var props = PackmasterConfig.GetPackToggleProperties();
+            AutoTestAssert.Equal(59, props.Count, "59 pack filter toggle properties in PackmasterConfig");
+
+            foreach (var key in new[] { "PACK_FILTER", "ENABLE_ALL_PACKS", "ENABLE_ALL_BUTTON", "DISABLE_ALL_PACKS", "DISABLE_ALL_BUTTON" })
+            {
+                AutoTestAssert.True(
+                    LocString.GetIfExists("settings_ui", $"PACKMASTER-{key}.title") is not null,
+                    $"Missing settings_ui title for PACKMASTER-{key}");
+            }
+
+            foreach (var pack in draftable)
+            {
+                AutoTestAssert.True(props.TryGetValue(pack.Id, out var prop), $"Missing config toggle for pack {pack.Id}");
+                string slug = StringHelper.Slugify(prop!.Name);
+                AutoTestAssert.True(
+                    LocString.GetIfExists("settings_ui", $"PACKMASTER-{slug}.title") is not null,
+                    $"Missing settings_ui title for PACKMASTER-{slug}");
+                AutoTestAssert.True(
+                    LocString.GetIfExists("settings_ui", $"PACKMASTER-{slug}.hover.desc") is not null,
+                    $"Missing settings_ui hover.desc for PACKMASTER-{slug}");
+            }
+
+            // 2. Disable all except Ironclad + Quiet -> RollPackIdsForSeed & AllPacksMode only include CoreSet + Ironclad + Quiet.
+            PackmasterConfig.SetAllPacksEnabled(false);
+            AutoTestAssert.True(!PackmasterConfig.AreAllPacksEnabled(), "AreAllPacksEnabled is false after DisableAll");
+            AutoTestAssert.True(PackmasterConfig.IsPackEnabled(PackDefinitions.CoreSetId), "CoreSet is always enabled");
+
+            PackmasterConfig.SetPackEnabled(PackDefinitions.IroncladId, true);
+            PackmasterConfig.SetPackEnabled(PackDefinitions.QuietId, true);
+
+            var rolled = PackRunState.RollPackIdsForSeed("FILTER_SEED_01", 7);
+            AutoTestAssert.Equal(3, rolled.Count, "Rolled packs capped to CoreSet + 2 enabled packs");
+            AutoTestAssert.True(rolled.Contains(PackDefinitions.CoreSetId), "Rolled includes CoreSet");
+            AutoTestAssert.True(rolled.Contains(PackDefinitions.IroncladId), "Rolled includes enabled Ironclad");
+            AutoTestAssert.True(rolled.Contains(PackDefinitions.QuietId), "Rolled includes enabled Quiet");
+
+            PackmasterConfig.AllPacksMode = true;
+            var enabledIds = PackRunState.GetActivePackIds((MegaCrit.Sts2.Core.Entities.Players.Player?)null);
+            AutoTestAssert.NotNull(enabledIds, "AllPacksMode respects disabled packs instead of returning null");
+            AutoTestAssert.Equal(3, enabledIds!.Count, "AllPacksMode with filter only includes CoreSet + 2 enabled packs");
+
+            PackmasterConfig.SetAllPacksEnabled(true);
+            AutoTestAssert.True(PackmasterConfig.AreAllPacksEnabled(), "SetAllPacksEnabled(true) re-enables all 59 packs");
+            AutoTestAssert.True(PackRunState.GetActivePackIds((MegaCrit.Sts2.Core.Entities.Players.Player?)null) is null, "AllPacksMode with all enabled returns null fast-path");
+
+            // 3. Smoke-test BaseLib's actual SetupConfigUI generation with the new PackFilter section, buttons, and 59 toggles.
+            var container = new Godot.VBoxContainer();
+            try
+            {
+                var cfg = new PackmasterConfig();
+                cfg.SetupConfigUI(container);
+                AutoTestAssert.True(container.GetChildCount() > 0, "PackmasterConfig.SetupConfigUI generated settings controls");
+            }
+            finally
+            {
+                container.Free();
+            }
+        }
+        finally
+        {
+            PackmasterConfig.AllPacksMode = savedAllPacks;
+            PackmasterConfig.PacksPerRun = savedPacksPerRun;
+            foreach (var (id, val) in savedToggles)
+            {
+                PackmasterConfig.SetPackEnabled(id, val);
+            }
+        }
+
+        return Task.CompletedTask;
     }
 }

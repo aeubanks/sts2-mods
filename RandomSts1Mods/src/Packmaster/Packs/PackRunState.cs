@@ -167,8 +167,15 @@ public static class PackRunState
 
     public static IReadOnlySet<string>? GetActivePackIds(Player? player)
     {
-        if (PackmasterConfig.AllPacksMode || PackRegistry.AllPacks.Count == 0)
+        if (PackRegistry.AllPacks.Count == 0)
             return null;
+
+        if (PackmasterConfig.AllPacksMode)
+        {
+            return PackmasterConfig.AreAllPacksEnabled()
+                ? null
+                : new HashSet<string>(PackmasterConfig.GetEnabledPacks().Select(p => p.Id), StringComparer.OrdinalIgnoreCase);
+        }
 
         if (player is null || player.Character is not ThePackmaster)
             return null;
@@ -196,8 +203,15 @@ public static class PackRunState
 
     public static IReadOnlySet<string>? GetActivePackIds(IRunState? state)
     {
-        if (PackmasterConfig.AllPacksMode || PackRegistry.AllPacks.Count == 0)
+        if (PackRegistry.AllPacks.Count == 0)
             return null;
+
+        if (PackmasterConfig.AllPacksMode)
+        {
+            return PackmasterConfig.AreAllPacksEnabled()
+                ? null
+                : new HashSet<string>(PackmasterConfig.GetEnabledPacks().Select(p => p.Id), StringComparer.OrdinalIgnoreCase);
+        }
 
         if (state is null || !state.Players.Any(p => p.Character is ThePackmaster))
             return null;
@@ -253,7 +267,7 @@ public static class PackRunState
         {
             if (pack.AlwaysInclude)
                 chosen.Add(pack.Id);
-            else
+            else if (PackmasterConfig.IsPackEnabled(pack.Id))
                 remaining.Add(pack);
         }
 
