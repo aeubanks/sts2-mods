@@ -65,6 +65,11 @@ public sealed class CardModState
     public int MutableDrawOnTransmute;
     public bool MutableFreeToPlay;
     public bool MutableTransmuteSelf;
+
+    // Wave 4B modifiers (Pixie, Rimworld, Rip)
+    public bool IsPaintedForeign;
+    public int OnFireCount;
+    public bool IsRippable;
 }
 
 public static class PackmasterCardModifiers
@@ -116,7 +121,32 @@ public static class PackmasterCardModifiers
         dst.MutableDrawOnTransmute = src.MutableDrawOnTransmute;
         dst.MutableFreeToPlay = src.MutableFreeToPlay;
         dst.MutableTransmuteSelf = src.MutableTransmuteSelf;
+        dst.IsPaintedForeign = src.IsPaintedForeign;
+        dst.OnFireCount = src.OnFireCount;
+        dst.IsRippable = src.IsRippable;
     }
+
+    public static bool IsPaintedForeign(CardModel card) =>
+        States.TryGetValue(card, out var s) && s.IsPaintedForeign;
+
+    public static void MarkPaintedForeign(CardModel card) =>
+        States.GetOrCreateValue(card).IsPaintedForeign = true;
+
+    public static int GetOnFireCount(CardModel card) =>
+        States.TryGetValue(card, out var s) ? s.OnFireCount : 0;
+
+    public static void SetOnFire(CardModel card, int count = 1)
+    {
+        var state = States.GetOrCreateValue(card);
+        state.OnFireCount += Math.Max(1, count);
+        card.AddKeyword(CardKeyword.Exhaust);
+    }
+
+    public static bool IsRippable(CardModel card) =>
+        States.TryGetValue(card, out var s) && s.IsRippable;
+
+    public static void MarkRippable(CardModel card) =>
+        States.GetOrCreateValue(card).IsRippable = true;
 
     public static bool IsOccult(CardModel card) =>
         States.TryGetValue(card, out var s) && s.IsOccult;
@@ -335,7 +365,8 @@ internal static class PackmasterCardModifierPatches
         CardModel card,
         ref int __result)
     {
-        int extra = PackmasterCardModifiers.GetExtraPlayCount(card);
+        int extra = PackmasterCardModifiers.GetExtraPlayCount(card)
+            + PackmasterCardModifiers.GetOnFireCount(card);
         if (extra > 0)
         {
             __result += extra;

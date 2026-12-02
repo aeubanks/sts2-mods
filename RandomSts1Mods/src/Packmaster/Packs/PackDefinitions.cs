@@ -29,12 +29,17 @@ using Packmaster.Cards.Legacy;
 using Packmaster.Cards.MadScience;
 using Packmaster.Cards.Marisa;
 using Packmaster.Cards.MonsterHunter;
+using Packmaster.Cards.Oddities;
 using Packmaster.Cards.Orb;
+using Packmaster.Cards.Pinnacle;
+using Packmaster.Cards.Pixie;
 using Packmaster.Cards.Prismatic;
 using Packmaster.Cards.Psychic;
 using Packmaster.Cards.Quiet;
 using Packmaster.Cards.Replicators;
+using Packmaster.Cards.Rimworld;
 using Packmaster.Cards.RingOfPain;
+using Packmaster.Cards.Rip;
 using Packmaster.Cards.Shaman;
 using Packmaster.Cards.Strikes;
 using Packmaster.Cards.Summons;
@@ -97,6 +102,11 @@ public static class PackDefinitions
     public const string AnomalyId = "Anomaly";
     public const string ContentCreatorId = "ContentCreator";
     public const string MonsterHunterId = "MonsterHunter";
+    public const string OdditiesId = "Oddities";
+    public const string PinnacleId = "Pinnacle";
+    public const string PixieId = "Pixie";
+    public const string RimworldId = "Rimworld";
+    public const string RipId = "Rip";
 
     public static void RegisterAll()
     {
@@ -897,6 +907,91 @@ public static class PackDefinitions
                 typeof(Paintball),
                 typeof(PerfectDodge),
                 typeof(TranqBomb),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: OdditiesId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(AutoBattler),
+                typeof(Beacon),
+                typeof(FinalForm),
+                typeof(LetsDraft),
+                typeof(LetsPlay8Ball),
+                typeof(MidnightStrike),
+                typeof(ShiningStyle),
+                typeof(SleeveUp),
+                typeof(StylePoints),
+                typeof(ZaHando),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: PinnacleId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(ArrowStorm),
+                typeof(BucketOfDregs),
+                typeof(DroneSwarm),
+                typeof(ElectromagneticBurst),
+                typeof(MarvelousFeast),
+                typeof(PinnacleReady),
+                typeof(PocketTournament),
+                typeof(StoneSword),
+                typeof(TheSuckamid),
+                typeof(TopOfTheSky),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: PixieId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(BoosterPack),
+                typeof(CosmicConverter),
+                typeof(DimensionBreach),
+                typeof(EnchantedRift),
+                typeof(FastHands),
+                typeof(Fetch),
+                typeof(NeutronStar),
+                typeof(Paintcan),
+                typeof(PortalPunch),
+                typeof(StarShower),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: RimworldId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(BurningPassion),
+                typeof(Catharsis),
+                typeof(ChainShotgun),
+                typeof(EatWithoutTable),
+                typeof(KillThirst),
+                typeof(Luciferium),
+                typeof(Pyromaniac),
+                typeof(SpikeTrap),
+                typeof(TaintedWeapon),
+                typeof(TradeBeacon),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: RipId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(ArtAttack),
+                typeof(DividedFury),
+                typeof(FlimsyBash),
+                typeof(FragileShrug),
+                typeof(HazardousStrike),
+                typeof(LeftBrain),
+                typeof(RipInspiration),
+                typeof(SurprisePack),
+                typeof(TotalWeakness),
+                typeof(ViciousCycle),
             ]));
     }
 }

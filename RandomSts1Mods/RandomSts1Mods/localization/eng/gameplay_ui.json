@@ -195,5 +195,15 @@
   "PACKMASTER-PACK_CONTENTCREATOR.title": "For The Content",
   "PACKMASTER-PACK_CONTENTCREATOR.description": "A tribute to Slay the Spire content creators: Wanderbots, Frost Prime, Baalorlord, Olexa, Retromation, and more.",
   "PACKMASTER-PACK_MONSTERHUNTER.title": "Monster Hunter",
-  "PACKMASTER-PACK_MONSTERHUNTER.description": "Hunt Elites and Bosses, using your Carving Knife to claim their unique weapons and armor!"
+  "PACKMASTER-PACK_MONSTERHUNTER.description": "Hunt Elites and Bosses, using your Carving Knife to claim their unique weapons and armor!",
+  "PACKMASTER-PACK_ODDITIES.title": "Oddities",
+  "PACKMASTER-PACK_ODDITIES.description": "Wild and quirky cards that bend the rules mid-combat!",
+  "PACKMASTER-PACK_PINNACLE.title": "Pinnacle",
+  "PACKMASTER-PACK_PINNACLE.description": "Support cards, tasty Croquettes, Retain tricks, and explosive payoffs.",
+  "PACKMASTER-PACK_PIXIE.title": "Pixie",
+  "PACKMASTER-PACK_PIXIE.description": "Dimension-hopping cards that generate and combo off different-color cards.",
+  "PACKMASTER-PACK_RIMWORLD.title": "RimWorld",
+  "PACKMASTER-PACK_RIMWORLD.description": "Mental Breaks, Despairs, On Fire multipliers, and eating without a table for massive power.",
+  "PACKMASTER-PACK_RIP.title": "Rip",
+  "PACKMASTER-PACK_RIP.description": "Perforated cards that rip in half to spawn Art Cards and trigger extra effects."
 }

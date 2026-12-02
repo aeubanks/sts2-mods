@@ -9,6 +9,11 @@ using Packmaster.Cards.ContentCreator;
 using Packmaster.Cards.CoreSet;
 using Packmaster.Cards.DimensionGate;
 using Packmaster.Cards.MonsterHunter;
+using Packmaster.Cards.Oddities;
+using Packmaster.Cards.Pinnacle;
+using Packmaster.Cards.Pixie;
+using Packmaster.Cards.Rimworld;
+using Packmaster.Cards.Rip;
 using Packmaster.Core;
 using Packmaster.Orbs;
 using Packmaster.Powers;
@@ -23,6 +28,11 @@ internal static partial class PackmasterAutoTestRunner
         tests.Add(("AnomalyPackInCombat", TestAnomalyPackInCombat));
         tests.Add(("ContentCreatorPackInCombat", TestContentCreatorPackInCombat));
         tests.Add(("MonsterHunterPackInCombat", TestMonsterHunterPackInCombat));
+        tests.Add(("OdditiesPackInCombat", TestOdditiesPackInCombat));
+        tests.Add(("PinnaclePackInCombat", TestPinnaclePackInCombat));
+        tests.Add(("PixiePackInCombat", TestPixiePackInCombat));
+        tests.Add(("RimworldPackInCombat", TestRimworldPackInCombat));
+        tests.Add(("RipPackInCombat", TestRipPackInCombat));
     }
 
     private static async Task TestDimensionGatePackInCombat()
@@ -296,6 +306,266 @@ internal static partial class PackmasterAutoTestRunner
         {
             if (pcs.Energy < 5)
                 await PlayerCmd.GainEnergy(10, player);
+            await CardPileCmd.Add(card, PileType.Hand);
+            AutoTestAssert.True(card.TryManualPlay(card.TargetType == TargetType.AnyEnemy ? enemy : null), $"Play {card.GetType().Name}");
+            await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        }
+    }
+
+    private static async Task TestOdditiesPackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_ODD_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+
+        // 1. LetsPlay8Ball shuffles EightBall; ZaHando exhausts middle card.
+        var play8 = combatState.CreateCard<LetsPlay8Ball>(player);
+        await CardPileCmd.Add(play8, PileType.Hand);
+        AutoTestAssert.True(play8.TryManualPlay(null), "Play LetsPlay8Ball");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(pcs.DrawPile.Cards.Any(c => c is EightBall), "LetsPlay8Ball shuffled EightBall into Draw");
+
+        var s1 = combatState.CreateCard<PackmasterStrike>(player);
+        var s2 = combatState.CreateCard<PackmasterDefend>(player);
+        var s3 = combatState.CreateCard<PackmasterStrike>(player);
+        var zahando = combatState.CreateCard<ZaHando>(player);
+        await CardPileCmd.Add(s1, PileType.Hand);
+        await CardPileCmd.Add(s2, PileType.Hand);
+        await CardPileCmd.Add(s3, PileType.Hand);
+        await CardPileCmd.Add(zahando, PileType.Hand);
+        AutoTestAssert.True(zahando.TryManualPlay(enemy), "Play ZaHando");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(pcs.ExhaustPile.Cards.Contains(s2), "ZaHando exhausted middle card of 3-card hand");
+
+        // 2. Remaining Oddities cards.
+        foreach (var card in new PackmasterCard[]
+        {
+            combatState.CreateCard<AutoBattler>(player),
+            combatState.CreateCard<Beacon>(player),
+            combatState.CreateCard<FinalForm>(player),
+            combatState.CreateCard<LetsDraft>(player),
+            combatState.CreateCard<MidnightStrike>(player),
+            combatState.CreateCard<ShiningStyle>(player),
+            combatState.CreateCard<SleeveUp>(player),
+            combatState.CreateCard<StylePoints>(player),
+            combatState.CreateCard<EightBall>(player),
+        })
+        {
+            if (pcs.Energy < 5) await PlayerCmd.GainEnergy(10, player);
+            await CardPileCmd.Add(combatState.CreateCard<PackmasterStrike>(player), PileType.Hand);
+            await CardPileCmd.Add(card, PileType.Hand);
+            AutoTestAssert.True(card.TryManualPlay(card.TargetType == TargetType.AnyEnemy ? enemy : null), $"Play {card.GetType().Name}");
+            await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        }
+    }
+
+    private static async Task TestPinnaclePackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_PINN_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+
+        // 1. TopOfTheSky returns to hand on use 1/2, exhausts on use 2/2.
+        var topSky = combatState.CreateCard<TopOfTheSky>(player);
+        await CardPileCmd.Add(topSky, PileType.Hand);
+        AutoTestAssert.True(topSky.TryManualPlay(enemy), "Play TopOfTheSky (1/2)");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(pcs.Hand.Cards.Contains(topSky), "TopOfTheSky returned to Hand after 1/2");
+
+        AutoTestAssert.True(topSky.TryManualPlay(enemy), "Play TopOfTheSky (2/2)");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(pcs.ExhaustPile.Cards.Contains(topSky), "TopOfTheSky exhausted on 2/2");
+
+        // 2. Remaining Pinnacle cards + Croquettes.
+        var bucket = combatState.CreateCard<BucketOfDregs>(player);
+        await CardPileCmd.Add(bucket, PileType.Hand);
+        AutoTestAssert.True(!bucket.CanPlay(), "BucketOfDregs is Unplayable");
+
+        foreach (var card in new PackmasterCard[]
+        {
+            combatState.CreateCard<ArrowStorm>(player),
+            combatState.CreateCard<DroneSwarm>(player),
+            combatState.CreateCard<ElectromagneticBurst>(player),
+            combatState.CreateCard<MarvelousFeast>(player),
+            combatState.CreateCard<PocketTournament>(player),
+            combatState.CreateCard<PinnacleReady>(player),
+            combatState.CreateCard<StoneSword>(player),
+            combatState.CreateCard<TheSuckamid>(player),
+            combatState.CreateCard<FriendshipCroquettes>(player),
+            combatState.CreateCard<FishyCroquettes>(player),
+            combatState.CreateCard<MeatyCroquettes>(player),
+            combatState.CreateCard<MysteryCroquettes>(player),
+        })
+        {
+            if (pcs.Energy < 5) await PlayerCmd.GainEnergy(10, player);
+            await CardPileCmd.Add(combatState.CreateCard<PackmasterStrike>(player), PileType.Hand);
+            await CardPileCmd.Add(card, PileType.Hand);
+            AutoTestAssert.True(card.TryManualPlay(card.TargetType == TargetType.AnyEnemy ? enemy : null), $"Play {card.GetType().Name}");
+            await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        }
+    }
+
+    private static async Task TestPixiePackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_PIXIE_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+
+        // 1. Paintcan paints cards in hand foreign -> StarShower + NeutronStar trigger on playing painted Attack!
+        var strike = combatState.CreateCard<PackmasterStrike>(player);
+        var paint = combatState.CreateCard<Paintcan>(player);
+        await CardPileCmd.Add(strike, PileType.Hand);
+        await CardPileCmd.Add(paint, PileType.Hand);
+        AutoTestAssert.True(paint.TryManualPlay(null), "Play Paintcan");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(PixieHelper.IsForeign(strike, player), "Paintcan painted Strike foreign");
+
+        var neutron = combatState.CreateCard<NeutronStar>(player);
+        var shower = combatState.CreateCard<StarShower>(player);
+        await CardPileCmd.Add(neutron, PileType.Hand);
+        await CardPileCmd.Add(shower, PileType.Hand);
+        AutoTestAssert.True(neutron.TryManualPlay(null), "Play NeutronStar");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(shower.TryManualPlay(null), "Play StarShower");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        int strBefore = player.Creature.GetPowerAmount<StrengthPower>();
+        AutoTestAssert.True(strike.TryManualPlay(enemy), "Play painted foreign Strike");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(strBefore + 3, player.Creature.GetPowerAmount<StrengthPower>(), "NeutronStar triggered +3 Strength on foreign Attack");
+
+        // 2. Play remaining Pixie cards.
+        foreach (var card in new PackmasterCard[]
+        {
+            combatState.CreateCard<BoosterPack>(player),
+            combatState.CreateCard<CosmicConverter>(player),
+            combatState.CreateCard<EnchantedRift>(player),
+            combatState.CreateCard<FastHands>(player),
+            combatState.CreateCard<Fetch>(player),
+            combatState.CreateCard<PortalPunch>(player),
+            combatState.CreateCard<DimensionBreach>(player),
+        })
+        {
+            if (pcs.Energy < 5) await PlayerCmd.GainEnergy(10, player);
+            foreach (var c in pcs.Hand.Cards.ToList())
+                await CardPileCmd.Add(c, PileType.Draw);
+            await CardPileCmd.Add(card, PileType.Hand);
+            AutoTestAssert.True(card.TryManualPlay(card.TargetType == TargetType.AnyEnemy ? enemy : null), $"Play {card.GetType().Name}");
+            await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        }
+    }
+
+    private static async Task TestRimworldPackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_RIM_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+
+        // 1. KillThirst doubles damage & shuffles Despair on non-fatal; TaintedWeapon lodges in enemy.
+        var kt = combatState.CreateCard<KillThirst>(player);
+        await CardPileCmd.Add(kt, PileType.Hand);
+        AutoTestAssert.True(kt.TryManualPlay(enemy), "Play KillThirst");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(16m, kt.DynamicVars.Damage.BaseValue, "KillThirst doubled base damage 8->16");
+        AutoTestAssert.True(pcs.DrawPile.Cards.Any(c => c is Despair), "KillThirst shuffled Despair into Draw");
+
+        var tw = combatState.CreateCard<TaintedWeapon>(player);
+        await CardPileCmd.Add(tw, PileType.Hand);
+        AutoTestAssert.True(tw.TryManualPlay(enemy), "Play TaintedWeapon");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(1, enemy.GetPowerAmount<HoldCardPower>(), "TaintedWeapon applied HoldCardPower to surviving enemy");
+
+        // 2. Remaining Rimworld cards.
+        foreach (var card in new PackmasterCard[]
+        {
+            combatState.CreateCard<EatWithoutTable>(player),
+            combatState.CreateCard<Luciferium>(player),
+            combatState.CreateCard<SpikeTrap>(player),
+            combatState.CreateCard<TradeBeacon>(player),
+            combatState.CreateCard<Pyromaniac>(player),
+            combatState.CreateCard<ChainShotgun>(player),
+            combatState.CreateCard<Catharsis>(player),
+            combatState.CreateCard<BurningPassion>(player),
+            combatState.CreateCard<Despair>(player),
+        })
+        {
+            if (pcs.Energy < 5) await PlayerCmd.GainEnergy(10, player);
+            await CardPileCmd.Add(combatState.CreateCard<PackmasterStrike>(player), PileType.Hand);
+            await CardPileCmd.Add(card, PileType.Hand);
+            AutoTestAssert.True(card.TryManualPlay(card.TargetType == TargetType.AnyEnemy ? enemy : null), $"Play {card.GetType().Name}");
+            await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        }
+    }
+
+    private static async Task TestRipPackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_RIP_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+
+        // 1. ArtAttack spawns ArtAttackArtCard; FragileShrug spawns RipArtCard; ViciousCycle hits 1 + 2 ripped = 3 times!
+        var art = combatState.CreateCard<ArtAttack>(player);
+        var shrug = combatState.CreateCard<FragileShrug>(player);
+        var cycle = combatState.CreateCard<ViciousCycle>(player);
+        await CardPileCmd.Add(art, PileType.Hand);
+        await CardPileCmd.Add(shrug, PileType.Hand);
+        await CardPileCmd.Add(cycle, PileType.Hand);
+
+        AutoTestAssert.True(art.TryManualPlay(enemy), "Play ArtAttack");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(pcs.Hand.Cards.Any(c => c is ArtAttackArtCard), "ArtAttack spawned ArtAttackArtCard in Hand");
+
+        AutoTestAssert.True(shrug.TryManualPlay(null), "Play FragileShrug");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(2, PackmasterCombatTrackers.GetCardsRippedThisTurn(player), "2 cards ripped this turn");
+
+        int hpBeforeCycle = enemy.CurrentHp;
+        AutoTestAssert.True(cycle.TryManualPlay(enemy), "Play ViciousCycle (3 hits)");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(hpBeforeCycle - 18, enemy.CurrentHp, "ViciousCycle dealt 6 * 3 = 18 dmg");
+
+        // 2. LeftBrain exhausts all Art/Status cards for Strength!
+        var lb = combatState.CreateCard<LeftBrain>(player);
+        await CardPileCmd.Add(lb, PileType.Hand);
+        int strBeforeLb = player.Creature.GetPowerAmount<StrengthPower>();
+        AutoTestAssert.True(lb.TryManualPlay(null), "Play LeftBrain");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(player.Creature.GetPowerAmount<StrengthPower>() >= strBeforeLb + 3, "LeftBrain exhausted 3 Art cards for +3 Strength");
+
+        // 3. Remaining Rip cards + tokens.
+        foreach (var card in new PackmasterCard[]
+        {
+            combatState.CreateCard<DividedFury>(player),
+            combatState.CreateCard<FlimsyBash>(player),
+            combatState.CreateCard<HazardousStrike>(player),
+            combatState.CreateCard<RipInspiration>(player),
+            combatState.CreateCard<SurprisePack>(player),
+            combatState.CreateCard<TotalWeakness>(player),
+            combatState.CreateCard<ArtAttackArtCard>(player),
+            combatState.CreateCard<RipArtCard>(player),
+        })
+        {
+            if (pcs.Energy < 5) await PlayerCmd.GainEnergy(10, player);
             await CardPileCmd.Add(card, PileType.Hand);
             AutoTestAssert.True(card.TryManualPlay(card.TargetType == TargetType.AnyEnemy ? enemy : null), $"Play {card.GetType().Name}");
             await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
