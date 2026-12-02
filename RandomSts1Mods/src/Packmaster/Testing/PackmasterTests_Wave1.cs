@@ -14,12 +14,20 @@ using Packmaster.Cards.BardInspire;
 using Packmaster.Cards.Basics;
 using Packmaster.Cards.Bellord;
 using Packmaster.Cards.Claw;
+using Packmaster.Cards.Colorless;
+using Packmaster.Cards.GoddessOfExplosions;
+using Packmaster.Cards.Legacy;
 using Packmaster.Cards.Strikes;
+using Packmaster.Cards.Thievery;
+using Packmaster.Cards.Utility;
 using Packmaster.Core;
 using Packmaster.Potions;
 using Packmaster.Powers;
 using PmMidnight = Packmaster.Cards.Bellord.Midnight;
 using PmRummage = Packmaster.Cards.Rummage;
+using PmEnrage = Packmaster.Cards.Utility.Enrage;
+using PmGhost = Packmaster.Cards.Colorless.Ghost;
+using PmManifest = Packmaster.Cards.Colorless.Manifest;
 
 namespace Packmaster.Testing;
 
@@ -32,6 +40,11 @@ internal static partial class PackmasterAutoTestRunner
         tests.Add(("ClawPackInCombat", TestClawPackInCombat));
         tests.Add(("BardInspirePackInCombat", TestBardInspirePackInCombat));
         tests.Add(("BellordPackInCombat", TestBellordPackInCombat));
+        tests.Add(("UtilityPackInCombat", TestUtilityPackInCombat));
+        tests.Add(("ThieveryPackInCombat", TestThieveryPackInCombat));
+        tests.Add(("GoddessOfExplosionsPackInCombat", TestGoddessOfExplosionsPackInCombat));
+        tests.Add(("ColorlessPackInCombat", TestColorlessPackInCombat));
+        tests.Add(("LegacyPackInCombat", TestLegacyPackInCombat));
     }
 
     private static async Task PrepCombatArenaAsync(
@@ -631,5 +644,470 @@ internal static partial class PackmasterAutoTestRunner
             .Count(e => e.Actor == player.Creature && e.Amount == 4);
         AutoTestAssert.True(blockEntriesAfter >= blockEntriesBefore + cursesInHand, "LikeClockwork granted 4 Block per Curse/Status in Hand");
         AutoTestAssert.True(pcs.Hand.Cards.Contains(reverb), "Reverberation leaped from DiscardPile into Hand at start of Turn 2");
+    }
+
+    private static async Task TestUtilityPackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_UTILITY_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        // 1. Excitement+ (Exhaustive 2: first play goes to Discard, second play Exhausts).
+        var exc = combatState.CreateCard<Excitement>(player);
+        CardCmd.Upgrade(exc);
+        await CardPileCmd.Add(exc, PileType.Hand);
+        int energyBefore = pcs.Energy;
+        AutoTestAssert.True(exc.TryManualPlay(null), "Play Excitement+ (1st use)");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(energyBefore + 2, pcs.Energy, "Excitement+ gained 2 Energy");
+        AutoTestAssert.True(pcs.DiscardPile.Cards.Contains(exc), "Excitement+ went to Discard after 1st use");
+        await CardPileCmd.Add(exc, PileType.Hand);
+        AutoTestAssert.True(exc.TryManualPlay(null), "Play Excitement+ (2nd use)");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(pcs.ExhaustPile.Cards.Contains(exc), "Excitement+ exhausted on 2nd use");
+
+        // 2. LayeredDefenses (4 Block per distinct card type in Hand).
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+        await CardPileCmd.Add(combatState.CreateCard<PackmasterStrike>(player), PileType.Hand);
+        await CardPileCmd.Add(combatState.CreateCard<PackmasterDefend>(player), PileType.Hand);
+        await CardPileCmd.Add(combatState.CreateCard<PlasmaShield>(player), PileType.Hand);
+        var layered = combatState.CreateCard<LayeredDefenses>(player);
+        await CardPileCmd.Add(layered, PileType.Hand);
+        int blkBefore = player.Creature.Block;
+        AutoTestAssert.True(layered.TryManualPlay(null), "Play LayeredDefenses with 3 card types");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(blkBefore + 12, player.Creature.Block, "LayeredDefenses gained 4*3=12 Block");
+
+        // 3. Enrage -> discards 2, draws 2, enters AggressionStancePower (+25% attack dmg; +2 Str on exit).
+        var enrage = combatState.CreateCard<PmEnrage>(player);
+        await CardPileCmd.Add(enrage, PileType.Hand);
+        AutoTestAssert.True(enrage.TryManualPlay(null), "Play Enrage");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(player.Creature.HasPower<AggressionStancePower>(), "Enrage entered Aggression Stance");
+        await StanceHelper.ExitStanceAsync(new ThrowingPlayerChoiceContext(), player.Creature);
+        AutoTestAssert.Equal(2, player.Creature.GetPowerAmount<StrengthPower>(), "Exiting Aggression granted +2 Strength");
+        await PowerCmd.Apply<StrengthPower>(new ThrowingPlayerChoiceContext(), player.Creature, -2m, player.Creature, null);
+
+        // 4. LesserHex -> applies Weak, Vuln, -1 Str + adds GreaterHex to Discard; Whispers -> draws 3 + adds Dazed.
+        var lhex = combatState.CreateCard<LesserHex>(player);
+        await CardPileCmd.Add(lhex, PileType.Hand);
+        AutoTestAssert.True(lhex.TryManualPlay(enemy), "Play LesserHex");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(1, enemy.GetPowerAmount<WeakPower>(), "LesserHex 1 Weak");
+        AutoTestAssert.Equal(1, enemy.GetPowerAmount<VulnerablePower>(), "LesserHex 1 Vulnerable");
+        AutoTestAssert.Equal(-1, enemy.GetPowerAmount<StrengthPower>(), "LesserHex -1 Str");
+        AutoTestAssert.True(pcs.DiscardPile.Cards.OfType<GreaterHex>().Any(), "LesserHex added GreaterHex to Discard");
+
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+        var whispers = combatState.CreateCard<Whispers>(player);
+        await CardPileCmd.Add(whispers, PileType.Hand);
+        AutoTestAssert.True(whispers.TryManualPlay(null), "Play Whispers");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(pcs.Hand.Cards.OfType<Dazed>().Any(), "Whispers added Dazed to Hand");
+
+        // 5. RareStrike + PreemptiveStrike + Replenish + Conjuration + PlasmaShield (end of turn Block with Plasma).
+        var rareStrike = combatState.CreateCard<RareStrike>(player);
+        await CardPileCmd.Add(rareStrike, PileType.Hand);
+        int hpBeforeRare = enemy.CurrentHp;
+        AutoTestAssert.True(rareStrike.TryManualPlay(enemy), "Play RareStrike");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(enemy.CurrentHp < hpBeforeRare, "RareStrike dealt scaling damage");
+
+        var pre = combatState.CreateCard<PreemptiveStrike>(player);
+        await CardPileCmd.Add(pre, PileType.Hand);
+        AutoTestAssert.True(pre.TryManualPlay(enemy), "Play PreemptiveStrike");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var rep = combatState.CreateCard<Replenish>(player);
+        await CardPileCmd.Add(rep, PileType.Hand);
+        AutoTestAssert.True(rep.TryManualPlay(null), "Play Replenish");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var conj = combatState.CreateCard<Conjuration>(player);
+        await CardPileCmd.Add(conj, PileType.Hand);
+        AutoTestAssert.True(conj.TryManualPlay(null), "Play Conjuration");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var ps = combatState.CreateCard<PlasmaShield>(player);
+        await CardPileCmd.Add(ps, PileType.Hand);
+        AutoTestAssert.True(ps.TryManualPlay(null), "Play PlasmaShield");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(pcs.OrbQueue.Orbs.Any(o => o is PlasmaOrb), "PlasmaShield channeled Plasma");
+        int blockEntriesBefore = CombatManager.Instance.History.Entries
+            .OfType<MegaCrit.Sts2.Core.Combat.History.Entries.BlockGainedEntry>()
+            .Count(e => e.Actor == player.Creature && e.Amount == 2);
+        await EndTurnAndWaitForRoundAsync(player, 2);
+        int blockEntriesAfter = CombatManager.Instance.History.Entries
+            .OfType<MegaCrit.Sts2.Core.Combat.History.Entries.BlockGainedEntry>()
+            .Count(e => e.Actor == player.Creature && e.Amount == 2);
+        AutoTestAssert.True(blockEntriesAfter > blockEntriesBefore, "PlasmaShieldPower granted 2 Block at end of Turn 1");
+    }
+
+    private static async Task TestThieveryPackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_THIEVERY_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        // 1. ThieveryMastery (doubles steals!) + DrainShield (steals enemy Block x2!).
+        var mastery = combatState.CreateCard<ThieveryMastery>(player);
+        await CardPileCmd.Add(mastery, PileType.Hand);
+        AutoTestAssert.True(mastery.TryManualPlay(null), "Play ThieveryMastery");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        await CreatureCmd.GainBlock(enemy, 10m, MegaCrit.Sts2.Core.ValueProps.ValueProp.Unpowered, null);
+        int blkBefore = player.Creature.Block;
+        var drain = combatState.CreateCard<DrainShield>(player);
+        await CardPileCmd.Add(drain, PileType.Hand);
+        AutoTestAssert.True(drain.TryManualPlay(enemy), "Play DrainShield");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(0, enemy.Block, "DrainShield stole all enemy Block");
+        AutoTestAssert.Equal(blkBefore + 20, player.Creature.Block, "ThieveryMastery doubled stolen Block (10 -> 20)");
+
+        // 2. Magnet steals Artifact/Plating/Thorns x2!
+        await PowerCmd.Apply<ThornsPower>(new ThrowingPlayerChoiceContext(), enemy, 3m, enemy, null);
+        var magnet = combatState.CreateCard<Magnet>(player);
+        await CardPileCmd.Add(magnet, PileType.Hand);
+        AutoTestAssert.True(magnet.TryManualPlay(enemy), "Play Magnet");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(0, enemy.GetPowerAmount<ThornsPower>(), "Magnet removed enemy Thorns");
+        AutoTestAssert.Equal(6, player.Creature.GetPowerAmount<ThornsPower>(), "Magnet stole Thorns x2 = 6");
+
+        // 3. FairTrade + StrengthSap (steals 1 Str x2 = 2!) + NullHammer (HammeredPower steals newly applied buff!).
+        var fair = combatState.CreateCard<FairTrade>(player);
+        await CardPileCmd.Add(fair, PileType.Hand);
+        AutoTestAssert.True(fair.TryManualPlay(enemy), "Play FairTrade");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(1, enemy.GetPowerAmount<StrengthPower>(), "FairTrade gave enemy 1 Str");
+
+        int strBeforeSap = player.Creature.GetPowerAmount<StrengthPower>();
+        var sap = combatState.CreateCard<StrengthSap>(player);
+        await CardPileCmd.Add(sap, PileType.Hand);
+        AutoTestAssert.True(sap.TryManualPlay(enemy), "Play StrengthSap");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(0, enemy.GetPowerAmount<StrengthPower>(), "StrengthSap stole enemy's 1 Str");
+        AutoTestAssert.Equal(strBeforeSap + 2, player.Creature.GetPowerAmount<StrengthPower>(), "ThieveryMastery doubled stolen Str (+2)");
+
+        var nh = combatState.CreateCard<NullHammer>(player);
+        await CardPileCmd.Add(nh, PileType.Hand);
+        AutoTestAssert.True(nh.TryManualPlay(enemy), "Play NullHammer");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        int strBeforeBuff = player.Creature.GetPowerAmount<StrengthPower>();
+        await PowerCmd.Apply<StrengthPower>(new ThrowingPlayerChoiceContext(), enemy, 2m, enemy, null);
+        AutoTestAssert.Equal(0, enemy.GetPowerAmount<StrengthPower>(), "HammeredPower stole buff gained by enemy");
+        AutoTestAssert.Equal(strBeforeBuff + 4, player.Creature.GetPowerAmount<StrengthPower>(), "HammeredPower stole +2 Str x2 = +4");
+
+        // 4. Smokescreen + CunningPoison (DeceivedPower -> Gold on death while Poisoned) + Witchcraft (Fatal -> DivinePotion!).
+        var smoke = combatState.CreateCard<Smokescreen>(player);
+        await CardPileCmd.Add(smoke, PileType.Hand);
+        AutoTestAssert.True(smoke.TryManualPlay(null), "Play Smokescreen");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var enemy2 = await CreatureCmd.Add<MegaCrit.Sts2.Core.Models.Monsters.Nibbit>(combatState);
+        await CreatureCmd.SetMaxAndCurrentHp(enemy2, 500);
+        var cp = combatState.CreateCard<CunningPoison>(player);
+        await CardPileCmd.Add(cp, PileType.Hand);
+        AutoTestAssert.True(cp.TryManualPlay(null), "Play CunningPoison");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(enemy2.HasPower<DeceivedPower>(), "CunningPoison applied DeceivedPower to highest HP enemy");
+
+        int goldBefore = player.Gold;
+        int potionsBefore = player.Potions.Count();
+        await CreatureCmd.SetMaxAndCurrentHp(enemy2, 5);
+        var witch = combatState.CreateCard<Witchcraft>(player);
+        await CardPileCmd.Add(witch, PileType.Hand);
+        AutoTestAssert.True(witch.TryManualPlay(enemy2), "Play Witchcraft (Fatal)");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(goldBefore + 24, player.Gold, "DeceivedPower stole 12*2=24 Gold on Poisoned death");
+        AutoTestAssert.Equal(potionsBefore + 1, player.Potions.Count(), "Fatal Witchcraft procured DivinePotion");
+
+        // 5. MindControl on a low-HP spawned enemy alongside main enemy.
+        var enemy3 = await CreatureCmd.Add<MegaCrit.Sts2.Core.Models.Monsters.Nibbit>(combatState);
+        await CreatureCmd.SetMaxAndCurrentHp(enemy3, 20);
+        if (pcs.Energy < 3) await PlayerCmd.GainEnergy(3 - pcs.Energy, player);
+        var mc = combatState.CreateCard<MindControl>(player);
+        await CardPileCmd.Add(mc, PileType.Hand);
+        AutoTestAssert.True(mc.TryManualPlay(enemy3), "Play MindControl at X>=2 on 20 HP enemy");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(enemy3.HasPower<MindControlledPower>(), "MindControl applied MindControlledPower");
+    }
+
+    private static async Task TestGoddessOfExplosionsPackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_GODDESS_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        // 1. EveOfDestruction (+100% non-attack damage) + ChainReaction (FalloutPower(6)) + Meltdown (power play triggers Fallout for 6*2=12!).
+        var eve = combatState.CreateCard<EveOfDestruction>(player);
+        await CardPileCmd.Add(eve, PileType.Hand);
+        AutoTestAssert.True(eve.TryManualPlay(null), "Play EveOfDestruction");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var chain = combatState.CreateCard<ChainReaction>(player);
+        await CardPileCmd.Add(chain, PileType.Hand);
+        AutoTestAssert.True(chain.TryManualPlay(enemy), "Play ChainReaction");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(6, enemy.GetPowerAmount<FalloutPower>(), "FalloutPower(6)");
+
+        int hpBeforePower = enemy.CurrentHp;
+        var melt = combatState.CreateCard<Meltdown>(player);
+        await CardPileCmd.Add(melt, PileType.Hand);
+        AutoTestAssert.True(melt.TryManualPlay(null), "Play Meltdown triggering Fallout");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(hpBeforePower - 12, enemy.CurrentHp, "Fallout dealt 6*2=12 damage with EveOfDestruction");
+
+        // 2. KillerQueen rigs a Strike -> playing Strike deals 8*2=16 AoE non-attack damage!
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+        var riggedStrike = combatState.CreateCard<PackmasterStrike>(player);
+        await CardPileCmd.Add(riggedStrike, PileType.Hand);
+        var kq = combatState.CreateCard<KillerQueen>(player);
+        await CardPileCmd.Add(kq, PileType.Hand);
+        AutoTestAssert.True(kq.TryManualPlay(null), "Play KillerQueen");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        int hpBeforeRig = enemy.CurrentHp;
+        AutoTestAssert.True(riggedStrike.TryManualPlay(enemy), "Play rigged Strike");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        // 6 attack + 16 KillerQueen (doubled by EveOfDestruction) = 22!
+        AutoTestAssert.Equal(hpBeforeRig - 22, enemy.CurrentHp, "KillerQueen dealt 8*2=16 bonus AoE damage on play");
+
+        // 3. Countdown+ (4 draws -> +2 Energy + AtomicPiledriver+) + MoreExplosions (draws 1 + shuffles 1 Power).
+        var cd = combatState.CreateCard<Packmaster.Cards.GoddessOfExplosions.Countdown>(player);
+        CardCmd.Upgrade(cd);
+        await CardPileCmd.Add(cd, PileType.Hand);
+        AutoTestAssert.True(cd.TryManualPlay(null), "Play Countdown+");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var me = combatState.CreateCard<MoreExplosions>(player);
+        await CardPileCmd.Add(me, PileType.Hand);
+        AutoTestAssert.True(me.TryManualPlay(null), "Play MoreExplosions");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        await CardPileCmd.Draw(new ThrowingPlayerChoiceContext(), 3m, player);
+        AutoTestAssert.True(pcs.Hand.Cards.OfType<AtomicPiledriver>().Any(c => c.IsUpgraded), "Countdown+ granted AtomicPiledriver+ after 4 draws");
+
+        // 4. WaveMotionCannon + Redshift + ExplosiveForm+ -> verify next turn triggers!
+        var wmc = combatState.CreateCard<WaveMotionCannon>(player);
+        await CardPileCmd.Add(wmc, PileType.Hand);
+        AutoTestAssert.True(wmc.TryManualPlay(null), "Play WaveMotionCannon");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var redshift = combatState.CreateCard<Redshift>(player);
+        await CardPileCmd.Add(redshift, PileType.Hand);
+        AutoTestAssert.True(redshift.TryManualPlay(null), "Play Redshift");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var eform = combatState.CreateCard<ExplosiveForm>(player);
+        CardCmd.Upgrade(eform);
+        await CardPileCmd.Add(eform, PileType.Hand);
+        AutoTestAssert.True(eform.TryManualPlay(null), "Play ExplosiveForm+");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(player.Creature.HasPower<TheBombPower>(), "ExplosiveForm+ immediately set up The Bomb");
+
+        // NuclearFusion at X=1 plays a 1-cost card twice + adds 1 Burn!
+        if (pcs.Energy > 1) await PlayerCmd.LoseEnergy(pcs.Energy - 1, player);
+        else if (pcs.Energy < 1) await PlayerCmd.GainEnergy(1 - pcs.Energy, player);
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+        var nfDefend = combatState.CreateCard<PackmasterDefend>(player);
+        await CardPileCmd.Add(nfDefend, PileType.Hand);
+        var nf = combatState.CreateCard<NuclearFusion>(player);
+        await CardPileCmd.Add(nf, PileType.Hand);
+        int blkBeforeNf = player.Creature.Block;
+        AutoTestAssert.True(nf.TryManualPlay(null), "Play NuclearFusion at X=1");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(blkBeforeNf + 10, player.Creature.Block, "NuclearFusion played Defend twice for +10 Block");
+        AutoTestAssert.True(pcs.Hand.Cards.OfType<Burn>().Any(), "NuclearFusion added Burn to Hand");
+
+        int hpBeforeT2 = enemy.CurrentHp;
+        await EndTurnAndWaitForRoundAsync(player, 2);
+        AutoTestAssert.True(enemy.CurrentHp <= hpBeforeT2 - 14, "WaveMotionCannon dealt 7*2=14 AoE damage on Turn 2 start");
+    }
+
+    private static async Task TestColorlessPackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_COLORLESS_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        // 1. LunchBox Pickup heals 3 HP + playing doubles next Colorless card!
+        await CreatureCmd.Damage(new ThrowingPlayerChoiceContext(), player.Creature, 10m, MegaCrit.Sts2.Core.ValueProps.ValueProp.Unblockable | MegaCrit.Sts2.Core.ValueProps.ValueProp.Unpowered, null, null, null);
+        int hpBeforePickup = player.Creature.CurrentHp;
+        await CardPileCmd.Add(player.RunState.CreateCard<LunchBox>(player), PileType.Deck);
+        AutoTestAssert.Equal(hpBeforePickup + 3, player.Creature.CurrentHp, "LunchBox Pickup healed 3 HP");
+
+        // 2. ColorlessMastery (+1 Str per Colorless played) + RealityMaster (upgrades generated cards) + LunchBox!
+        var cm = combatState.CreateCard<ColorlessMastery>(player);
+        await CardPileCmd.Add(cm, PileType.Hand);
+        AutoTestAssert.True(cm.TryManualPlay(null), "Play ColorlessMastery");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var rm = combatState.CreateCard<RealityMaster>(player);
+        await CardPileCmd.Add(rm, PileType.Hand);
+        AutoTestAssert.True(rm.TryManualPlay(null), "Play RealityMaster");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var lb = combatState.CreateCard<LunchBox>(player);
+        await CardPileCmd.Add(lb, PileType.Hand);
+        AutoTestAssert.True(lb.TryManualPlay(null), "Play LunchBox");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        // Playing Triforce (Colorless) with LunchBox + ColorlessMastery -> played twice (+2 Str) + 1 Str from ColorlessMastery!
+        var tri = combatState.CreateCard<Triforce>(player);
+        await CardPileCmd.Add(tri, PileType.Hand);
+        AutoTestAssert.True(tri.TryManualPlay(null), "Play Triforce with LunchBox + ColorlessMastery");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(4, player.Creature.GetPowerAmount<StrengthPower>(), "Triforce played twice (+2 Str) + ColorlessMastery twice (+2 Str) = 4 Str");
+
+        // 3. PrismShard x3 -> assembles ThePrism into Hand (upgraded by RealityMaster!).
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+        for (int i = 0; i < 3; i++)
+        {
+            var shard = combatState.CreateCard<PrismShard>(player);
+            await CardPileCmd.Add(shard, PileType.Hand);
+            AutoTestAssert.True(shard.TryManualPlay(enemy), $"Play PrismShard #{i + 1}");
+            await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        }
+        var assembledPrism = pcs.Hand.Cards.OfType<ThePrism>().FirstOrDefault();
+        AutoTestAssert.NotNull(assembledPrism, "3 PrismShards assembled ThePrism into Hand");
+        AutoTestAssert.True(assembledPrism!.IsUpgraded, "RealityMaster upgraded generated ThePrism");
+
+        // 4. Slapstick + AdventurersSword + Manifest + Ghost + Bunker + VisitAMonastery!
+        var slap = combatState.CreateCard<Slapstick>(player);
+        await CardPileCmd.Add(slap, PileType.Hand);
+        AutoTestAssert.True(slap.TryManualPlay(enemy), "Play Slapstick");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var sword = combatState.CreateCard<AdventurersSword>(player);
+        await CardPileCmd.Add(sword, PileType.Hand);
+        AutoTestAssert.True(sword.TryManualPlay(enemy), "Play AdventurersSword");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var ghost = combatState.CreateCard<PmGhost>(player);
+        await CardPileCmd.Add(ghost, PileType.Hand);
+        AutoTestAssert.True(ghost.TryManualPlay(enemy), "Play Ghost");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(13, enemy.GetPowerAmount<GhostPower>(), "Ghost applied GhostPower(13)");
+
+        var bunker = combatState.CreateCard<Bunker>(player);
+        await CardPileCmd.Add(bunker, PileType.Hand);
+        AutoTestAssert.True(bunker.TryManualPlay(null), "Play Bunker");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var mon = combatState.CreateCard<VisitAMonastery>(player);
+        await CardPileCmd.Add(mon, PileType.Hand);
+        AutoTestAssert.True(mon.TryManualPlay(null), "Play VisitAMonastery");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        await EndTurnAndWaitForRoundAsync(player, 2);
+        AutoTestAssert.True(pcs.Hand.Cards.OfType<GolfBall>().Any(), "Bunker added GolfBall on Turn 2");
+        AutoTestAssert.True(pcs.Hand.Cards.OfType<PmMadness>().Any(), "VisitAMonastery added Madness on Turn 2");
+    }
+
+    private static async Task TestLegacyPackInCombat()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_LEGACY_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        // 1. TerrorOfTheSeas (2 Vuln + 3 Ruin) + AcidicSpray (hits once per debuff = 2 hits + triggers Ruin!).
+        var terror = combatState.CreateCard<TerrorOfTheSeas>(player);
+        await CardPileCmd.Add(terror, PileType.Hand);
+        AutoTestAssert.True(terror.TryManualPlay(null), "Play TerrorOfTheSeas");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(2, enemy.GetPowerAmount<VulnerablePower>(), "TerrorOfTheSeas 2 Vulnerable");
+        AutoTestAssert.Equal(3, enemy.GetPowerAmount<RuinPower>(), "TerrorOfTheSeas 3 Ruin");
+
+        int hpBeforeSpray = enemy.CurrentHp;
+        var spray = combatState.CreateCard<AcidicSpray>(player);
+        await CardPileCmd.Add(spray, PileType.Hand);
+        AutoTestAssert.True(spray.TryManualPlay(enemy), "Play AcidicSpray triggering Ruin");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(0, enemy.GetPowerAmount<RuinPower>(), "RuinPower triggered and removed on attack");
+        AutoTestAssert.True(enemy.CurrentHp <= hpBeforeSpray - 18, "AcidicSpray (2 Vuln hits = 12) + Ruin (3*2=6) = 18+ dmg");
+
+        // 2. CaptainsCabin (14 Block + Cannonball) + ScrapCannon (9 dmg + exhaust 1) + OverTime (4 * exhaustCount)!
+        var cabin = combatState.CreateCard<CaptainsCabin>(player);
+        await CardPileCmd.Add(cabin, PileType.Hand);
+        AutoTestAssert.True(cabin.TryManualPlay(null), "Play CaptainsCabin");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        var ball = pcs.Hand.Cards.OfType<Cannonball>().FirstOrDefault();
+        AutoTestAssert.NotNull(ball, "CaptainsCabin added Cannonball");
+        AutoTestAssert.True(ball!.TryManualPlay(enemy), "Play Cannonball");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        var scrap = combatState.CreateCard<ScrapCannon>(player);
+        await CardPileCmd.Add(scrap, PileType.Hand);
+        AutoTestAssert.True(scrap.TryManualPlay(enemy), "Play ScrapCannon");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        int exhaustCount = pcs.ExhaustPile.Cards.Count;
+        AutoTestAssert.True(exhaustCount >= 3, "At least 3 exhausted cards for OverTime");
+        var overTime = combatState.CreateCard<OverTime>(player);
+        await CardPileCmd.Add(overTime, PileType.Hand);
+        int hpBeforeOt = enemy.CurrentHp;
+        AutoTestAssert.True(overTime.TryManualPlay(enemy), "Play OverTime");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(enemy.CurrentHp < hpBeforeOt, "OverTime dealt scaling exhaust damage");
+
+        // 3. StickStrike + Stick (buffs StickStrike dmg & returns it to Hand!).
+        var stickStrike = combatState.CreateCard<StickStrike>(player);
+        await CardPileCmd.Add(stickStrike, PileType.Hand);
+        AutoTestAssert.True(stickStrike.TryManualPlay(enemy), "Play StickStrike");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(pcs.DiscardPile.Cards.Contains(stickStrike), "StickStrike in DiscardPile");
+        var stick = pcs.DrawPile.Cards.OfType<Stick>().FirstOrDefault();
+        AutoTestAssert.NotNull(stick, "StickStrike shuffled Stick into DrawPile");
+        await CardPileCmd.Add(stick!, PileType.Hand);
+        AutoTestAssert.True(stick!.TryManualPlay(null), "Play Stick");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(9m, stickStrike.DynamicVars.Damage.BaseValue, "Stick buffed StickStrike damage 8 -> 9");
+        AutoTestAssert.True(pcs.Hand.Cards.Contains(stickStrike), "Stick returned last-played StickStrike to Hand");
+
+        // 4. BloodRitual (-5 HP, +1 Ritual) + SlimeSpray (4 Poison + Slow) + PoisonMastery (doubles Poison tick + PoisonPotion!).
+        int hpSelfBefore = player.Creature.CurrentHp;
+        var ritual = combatState.CreateCard<BloodRitual>(player);
+        await CardPileCmd.Add(ritual, PileType.Hand);
+        AutoTestAssert.True(ritual.TryManualPlay(null), "Play BloodRitual");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(hpSelfBefore - 5, player.Creature.CurrentHp, "BloodRitual lost 5 HP");
+        AutoTestAssert.Equal(1, player.Creature.GetPowerAmount<RitualPower>(), "BloodRitual granted 1 Ritual");
+
+        var slime = combatState.CreateCard<SlimeSpray>(player);
+        await CardPileCmd.Add(slime, PileType.Hand);
+        AutoTestAssert.True(slime.TryManualPlay(null), "Play SlimeSpray");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(4, enemy.GetPowerAmount<PoisonPower>(), "SlimeSpray applied 4 Poison");
+        AutoTestAssert.True(enemy.HasPower<SlowPower>(), "SlimeSpray applied SlowPower");
+
+        var pm = combatState.CreateCard<PoisonMastery>(player);
+        await CardPileCmd.Add(pm, PileType.Hand);
+        AutoTestAssert.True(pm.TryManualPlay(null), "Play PoisonMastery");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(1, player.Creature.GetPowerAmount<PoisonMasteryPower>(), "PoisonMasteryPower(1)");
+
+        // 5. MassProduction -> exhausts hand and replaces with copies of a chosen DrawPile card.
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Discard);
+        await CardPileCmd.Add(combatState.CreateCard<PackmasterStrike>(player), PileType.Hand);
+        await CardPileCmd.Add(combatState.CreateCard<PackmasterDefend>(player), PileType.Hand);
+        var mp = combatState.CreateCard<MassProduction>(player);
+        await CardPileCmd.Add(mp, PileType.Hand);
+        AutoTestAssert.True(mp.TryManualPlay(null), "Play MassProduction");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(2, pcs.Hand.Cards.Count, "MassProduction replaced 2 hand cards with 2 copies");
+
+        // End turn: Poison ticks for 4*2=8 HP loss due to PoisonMasteryPower!
+        int enemyHpBeforeTick = enemy.CurrentHp;
+        await EndTurnAndWaitForRoundAsync(player, 2);
+        AutoTestAssert.Equal(enemyHpBeforeTick - 8, enemy.CurrentHp, "PoisonMasteryPower doubled 4 Poison HP loss to 8");
     }
 }

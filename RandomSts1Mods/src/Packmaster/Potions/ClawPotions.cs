@@ -82,7 +82,7 @@ public sealed class AttackPotionButClaw : PackmasterTokenPotion
         int copies = DynamicVars.Cards.IntValue;
         for (int i = 0; i < copies; i++)
         {
-            var copy = i == 0 ? chosen : (CardModel)chosen.MutableClone();
+            var copy = i == 0 ? chosen : combatState.CloneCard(chosen);
             PackmasterCardModifiers.CopyModifiers(chosen, copy);
             if (!copy.EnergyCost.CostsX)
             {

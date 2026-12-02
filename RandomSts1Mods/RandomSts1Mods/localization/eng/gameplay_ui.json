@@ -137,5 +137,15 @@
   "PACKMASTER-PACK_BARDINSPIRE.title": "Bardic Inspiration",
   "PACKMASTER-PACK_BARDINSPIRE.description": "A collection of Bard cards to grant additive Inspiration multipliers and Temporary HP.",
   "PACKMASTER-PACK_BELLORD.title": "Bellord",
-  "PACKMASTER-PACK_BELLORD.description": "Clobber foes with cursed bell cards and turn Curses and Statuses into massive payoffs."
+  "PACKMASTER-PACK_BELLORD.description": "Clobber foes with cursed bell cards and turn Curses and Statuses into massive payoffs.",
+  "PACKMASTER-PACK_UTILITY.title": "Utility",
+  "PACKMASTER-PACK_UTILITY.description": "Useful cards that fit into any deck — energy bursts, draw, hexes, Plasma, and Aggression.",
+  "PACKMASTER-PACK_THIEVERY.title": "Thievery",
+  "PACKMASTER-PACK_THIEVERY.description": "Steal Block, buffs, Strength, Gold, HP, and even enemies' minds!",
+  "PACKMASTER-PACK_GODDESSOFEXPLOSIONS.title": "Goddess of Explosions",
+  "PACKMASTER-PACK_GODDESSOFEXPLOSIONS.description": "Chain Fallout, Bombs, Countdown blasts, and massive non-attack damage multipliers.",
+  "PACKMASTER-PACK_COLORLESS.title": "Colorless",
+  "PACKMASTER-PACK_COLORLESS.description": "Harness Colorless card generators, Prism Shards, Reality upgrades, and classic relics.",
+  "PACKMASTER-PACK_LEGACY.title": "Legacy",
+  "PACKMASTER-PACK_LEGACY.description": "Classic modded favorites: Cannonballs, Ruin, Poison Mastery, Sticks, and Mass Production."
 }

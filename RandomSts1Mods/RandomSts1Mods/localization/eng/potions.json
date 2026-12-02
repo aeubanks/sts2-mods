@@ -92,5 +92,7 @@
   "PACKMASTER-DRAW_CLAWS_POTION.title": "Swifter Potion",
   "PACKMASTER-DRAW_CLAWS_POTION.description": "Draw [blue]{Cards}[/blue] cards. For each [gold]Claw[/gold] drawn, draw another card.",
   "PACKMASTER-GENERATE_CLAWS_POTION.title": "Bottled Claws",
-  "PACKMASTER-GENERATE_CLAWS_POTION.description": "Add [blue]{Cards}[/blue] [gold]Claws[/gold] to your [gold]Hand[/gold]."
+  "PACKMASTER-GENERATE_CLAWS_POTION.description": "Add [blue]{Cards}[/blue] [gold]Claws[/gold] to your [gold]Hand[/gold].",
+  "PACKMASTER-DIVINE_POTION.title": "Divine Potion",
+  "PACKMASTER-DIVINE_POTION.description": "Gain [blue]{TempHp}[/blue] [gold]Temp HP[/gold]."
 }

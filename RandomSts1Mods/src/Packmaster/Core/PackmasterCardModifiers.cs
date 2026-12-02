@@ -18,6 +18,8 @@ public interface IClawCard;
 
 public interface IBasicCard;
 
+public interface IColorlessCard;
+
 public sealed class CardModState
 {
     public bool IsBasic;
@@ -25,6 +27,7 @@ public sealed class CardModState
     public bool HasClawTag;
     public int MakeGhostClawCount;
     public int ExtraPlayCount;
+    public int KillerQueenDamage;
 }
 
 public static class PackmasterCardModifiers
@@ -53,7 +56,35 @@ public static class PackmasterCardModifiers
         dst.HasClawTag = src.HasClawTag;
         dst.MakeGhostClawCount = src.MakeGhostClawCount;
         dst.ExtraPlayCount = src.ExtraPlayCount;
+        dst.KillerQueenDamage = src.KillerQueenDamage;
     }
+
+    public static bool IsColorlessCard(CardModel card) =>
+        card.Pool.IsColorless || card is IColorlessCard;
+
+    public static void AddKillerQueenDamage(CardModel card, int amount)
+    {
+        if (amount > 0)
+        {
+            States.GetOrCreateValue(card).KillerQueenDamage += amount;
+        }
+    }
+
+    public static int GetKillerQueenDamage(CardModel card) =>
+        States.TryGetValue(card, out var s) ? s.KillerQueenDamage : 0;
+
+    private static readonly ConditionalWeakTable<PlayerCombatState, StrongBox<int>> UnusedBlockByPlayer = new();
+
+    public static void RecordUnusedBlockLastTurn(Player player, int amount)
+    {
+        if (player.PlayerCombatState is { } pcs)
+        {
+            UnusedBlockByPlayer.GetOrCreateValue(pcs).Value = Math.Max(0, amount);
+        }
+    }
+
+    public static int GetUnusedBlockLastTurn(Player? player) =>
+        player?.PlayerCombatState is { } pcs && UnusedBlockByPlayer.TryGetValue(pcs, out var box) ? box.Value : 0;
 
     public static bool IsBasicCard(CardModel card) =>
         card.Rarity == CardRarity.Basic
@@ -200,24 +231,45 @@ internal static class PackmasterCardModifierPatches
         ref Task __result)
     {
         int ghostCount = PackmasterCardModifiers.GetMakeGhostClawCount(cardPlay.Card);
-        if (ghostCount > 0)
+        int killerQueenDmg = PackmasterCardModifiers.GetKillerQueenDamage(cardPlay.Card);
+        if (ghostCount > 0 || killerQueenDmg > 0)
         {
-            __result = SpawnGhostClawsAfterPlayAsync(__result, combatState, cardPlay.Card.Owner, ghostCount);
+            __result = RunCardPlayModifiersAsync(__result, combatState, choiceContext, cardPlay.Card.Owner, ghostCount, killerQueenDmg);
         }
     }
 
-    private static async Task SpawnGhostClawsAfterPlayAsync(
+    private static async Task RunCardPlayModifiersAsync(
         Task original,
         ICombatState combatState,
+        PlayerChoiceContext choiceContext,
         Player? owner,
-        int count)
+        int ghostCount,
+        int killerQueenDmg)
     {
         await original;
         if (owner is null || !owner.Creature.IsAlive || CombatManager.Instance.IsOverOrEnding)
             return;
 
-        for (int i = 0; i < count; i++)
+        if (killerQueenDmg > 0)
         {
+            var enemies = combatState.HittableEnemies.ToList();
+            if (enemies.Count > 0)
+            {
+                await CreatureCmd.Damage(
+                    choiceContext,
+                    enemies,
+                    killerQueenDmg,
+                    MegaCrit.Sts2.Core.ValueProps.ValueProp.Unpowered,
+                    dealer: owner.Creature,
+                    cardSource: null,
+                    cardPlay: null);
+            }
+        }
+
+        for (int i = 0; i < ghostCount; i++)
+        {
+            if (CombatManager.Instance.IsOverOrEnding || !owner.Creature.IsAlive)
+                break;
             var ghost = combatState.CreateCard<GhostClaw>(owner);
             await CardPileCmd.AddGeneratedCardToCombat(ghost, PileType.Hand, owner);
         }

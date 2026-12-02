@@ -4,16 +4,21 @@ using Packmaster.Cards.Batter;
 using Packmaster.Cards.Bellord;
 using Packmaster.Cards.BitingCold;
 using Packmaster.Cards.Claw;
+using Packmaster.Cards.Colorless;
 using Packmaster.Cards.CoreSet;
 using Packmaster.Cards.Distortion;
 using Packmaster.Cards.EnergyAndEcho;
 using Packmaster.Cards.EvenOdd;
 using Packmaster.Cards.Farmer;
+using Packmaster.Cards.GoddessOfExplosions;
 using Packmaster.Cards.Hermit;
 using Packmaster.Cards.HighEnergy;
+using Packmaster.Cards.Legacy;
 using Packmaster.Cards.Quiet;
 using Packmaster.Cards.Shaman;
 using Packmaster.Cards.Strikes;
+using Packmaster.Cards.Thievery;
+using Packmaster.Cards.Utility;
 using Packmaster.Cards.Warden;
 using Packmaster.Cards.Warlock;
 
@@ -39,6 +44,11 @@ public static class PackDefinitions
     public const string ClawId = "Claw";
     public const string BardInspireId = "BardInspire";
     public const string BellordId = "Bellord";
+    public const string UtilityId = "Utility";
+    public const string ThieveryId = "Thievery";
+    public const string GoddessOfExplosionsId = "GoddessOfExplosions";
+    public const string ColorlessId = "Colorless";
+    public const string LegacyId = "Legacy";
 
     public static void RegisterAll()
     {
@@ -346,6 +356,91 @@ public static class PackDefinitions
                 typeof(SavedByTheBell),
                 typeof(TimeOut),
                 typeof(VoDo),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: UtilityId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Conjuration),
+                typeof(Enrage),
+                typeof(Excitement),
+                typeof(LayeredDefenses),
+                typeof(LesserHex),
+                typeof(PlasmaShield),
+                typeof(PreemptiveStrike),
+                typeof(RareStrike),
+                typeof(Replenish),
+                typeof(Whispers),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: ThieveryId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(CunningPoison),
+                typeof(DrainShield),
+                typeof(FairTrade),
+                typeof(Magnet),
+                typeof(MindControl),
+                typeof(NullHammer),
+                typeof(Smokescreen),
+                typeof(StrengthSap),
+                typeof(ThieveryMastery),
+                typeof(Witchcraft),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: GoddessOfExplosionsId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(ChainReaction),
+                typeof(Countdown),
+                typeof(EveOfDestruction),
+                typeof(ExplosiveForm),
+                typeof(KillerQueen),
+                typeof(Meltdown),
+                typeof(MoreExplosions),
+                typeof(NuclearFusion),
+                typeof(Redshift),
+                typeof(WaveMotionCannon),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: ColorlessId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(AdventurersSword),
+                typeof(Bunker),
+                typeof(ColorlessMastery),
+                typeof(Ghost),
+                typeof(LunchBox),
+                typeof(Manifest),
+                typeof(RealityMaster),
+                typeof(Slapstick),
+                typeof(ThePrism),
+                typeof(VisitAMonastery),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: LegacyId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(AcidicSpray),
+                typeof(BloodRitual),
+                typeof(CaptainsCabin),
+                typeof(MassProduction),
+                typeof(OverTime),
+                typeof(PoisonMastery),
+                typeof(ScrapCannon),
+                typeof(SlimeSpray),
+                typeof(StickStrike),
+                typeof(TerrorOfTheSeas),
             ]));
     }
 }
