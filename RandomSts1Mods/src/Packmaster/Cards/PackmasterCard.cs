@@ -16,7 +16,8 @@ public abstract class PackmasterCard(
     bool showInCardLibrary = true)
     : CustomCardModel(cost, type, rarity, target, showInCardLibrary), ICustomTypeTextCard
 {
-    protected abstract string PortraitKey { get; }
+    protected virtual string PortraitKey =>
+        System.Text.RegularExpressions.Regex.Replace(GetType().Name, "(?<!^)([A-Z])", "_$1").ToLowerInvariant();
 
     public override string PortraitPath => $"res://Packmaster/images/card_portraits/{PortraitKey}.png";
     public override string CustomPortraitPath => $"res://Packmaster/images/card_portraits/big/{PortraitKey}.png";

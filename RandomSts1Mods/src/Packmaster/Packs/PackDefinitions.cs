@@ -11,15 +11,20 @@ using Packmaster.Cards.BoardGame;
 using Packmaster.Cards.Claw;
 using Packmaster.Cards.Colorless;
 using Packmaster.Cards.CoreSet;
+using Packmaster.Cards.Creativity;
 using Packmaster.Cards.Distortion;
 using Packmaster.Cards.EnergyAndEcho;
 using Packmaster.Cards.EvenOdd;
 using Packmaster.Cards.Farmer;
 using Packmaster.Cards.GoddessOfExplosions;
+using Packmaster.Cards.GoWithTheFlow;
 using Packmaster.Cards.Hermit;
 using Packmaster.Cards.HighEnergy;
 using Packmaster.Cards.Legacy;
+using Packmaster.Cards.Marisa;
+using Packmaster.Cards.Prismatic;
 using Packmaster.Cards.Quiet;
+using Packmaster.Cards.Replicators;
 using Packmaster.Cards.Shaman;
 using Packmaster.Cards.Strikes;
 using Packmaster.Cards.Thievery;
@@ -59,6 +64,11 @@ public static class PackDefinitions
     public const string ArcanaId = "Arcana";
     public const string BlacksmithsId = "Blacksmiths";
     public const string BoardGameId = "BoardGame";
+    public const string CreativityId = "Creativity";
+    public const string GoWithTheFlowId = "GoWithTheFlow";
+    public const string MarisaId = "Marisa";
+    public const string PrismaticId = "Prismatic";
+    public const string ReplicatorsId = "Replicators";
 
     public static void RegisterAll()
     {
@@ -536,6 +546,91 @@ public static class PackDefinitions
                 typeof(Reroller),
                 typeof(RollToMove),
                 typeof(ThrowChips),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: CreativityId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(AccumulativeStrike),
+                typeof(BarrierBeacon),
+                typeof(CraftyMove),
+                typeof(Firewall),
+                typeof(MakeshiftShield),
+                typeof(MakeshiftSword),
+                typeof(Mimicry),
+                typeof(PaintBrush),
+                typeof(Souvenirs),
+                typeof(StrikingStrike),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: GoWithTheFlowId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(Aqueducts),
+                typeof(Cascade),
+                typeof(Hail),
+                typeof(HighTide),
+                typeof(Hydraulics),
+                typeof(IcyFloe),
+                typeof(Pneumatics),
+                typeof(ReleaseValve),
+                typeof(Reservoir),
+                typeof(StormFront),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: MarisaId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(BlazingStar),
+                typeof(CasketOfStars),
+                typeof(EscapeVelocity),
+                typeof(EventHorizon),
+                typeof(GalacticHalo),
+                typeof(GrandCross),
+                typeof(LuminousStrike),
+                typeof(MasterSpark),
+                typeof(RisingStrike),
+                typeof(UltimateShortwave),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: PrismaticId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(ChoiceCut),
+                typeof(ExoticKnowledge),
+                typeof(FlawlessPrism),
+                typeof(GrabBag),
+                typeof(ManyAsOne),
+                typeof(PremiumSelection),
+                typeof(PrismaticBarrier),
+                typeof(QuirionDryad),
+                typeof(ShimmeringStrike),
+                typeof(SwordAndDagger),
+            ]));
+
+        PackRegistry.Register(new PackDefinition(
+            Id: ReplicatorsId,
+            AlwaysInclude: false,
+            CardTypes:
+            [
+                typeof(EnergyDrink),
+                typeof(ExhaustiveWork),
+                typeof(ExperimentalMerge),
+                typeof(FrontloadedBash),
+                typeof(IterativeDesign),
+                typeof(MagicHand),
+                typeof(Preparation),
+                typeof(ReduceOverhead),
+                typeof(SmallAdaptation),
+                typeof(Xpansion),
             ]));
     }
 }

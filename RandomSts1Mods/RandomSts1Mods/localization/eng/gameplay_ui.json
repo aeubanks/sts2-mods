@@ -157,5 +157,15 @@
   "PACKMASTER-PACK_BLACKSMITHS.title": "Blacksmith's Pack",
   "PACKMASTER-PACK_BLACKSMITHS.description": "Forge and super-upgrade cards in combat, turning every Upgrade level into damage and Block.",
   "PACKMASTER-PACK_BOARDGAME.title": "Board Game",
-  "PACKMASTER-PACK_BOARDGAME.description": "Roll Dice with Advantage to supercharge your next Attack or Block, or go straight to Jail!"
+  "PACKMASTER-PACK_BOARDGAME.description": "Roll Dice with Advantage to supercharge your next Attack or Block, or go straight to Jail!",
+  "PACKMASTER-PACK_CREATIVITY.title": "Creativity",
+  "PACKMASTER-PACK_CREATIVITY.description": "Create cards and benefit from card creation.",
+  "PACKMASTER-PACK_GOWITHTHEFLOW.title": "Go With The Flow",
+  "PACKMASTER-PACK_GOWITHTHEFLOW.description": "Discard cards you don't need this turn for a bigger hand next turn.",
+  "PACKMASTER-PACK_MARISA.title": "Marisa",
+  "PACKMASTER-PACK_MARISA.description": "Amplify spells with extra Energy and double Attack damage with Charge Up.",
+  "PACKMASTER-PACK_PRISMATIC.title": "Prismatic",
+  "PACKMASTER-PACK_PRISMATIC.description": "Generate and empower cards of different colors.",
+  "PACKMASTER-PACK_REPLICATORS.title": "Replicators",
+  "PACKMASTER-PACK_REPLICATORS.description": "Multiply your cards and duplicate plays for huge decks full of value."
 }
