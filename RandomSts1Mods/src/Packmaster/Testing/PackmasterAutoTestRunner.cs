@@ -2679,10 +2679,24 @@ internal static partial class PackmasterAutoTestRunner
             AutoTestAssert.True(nonPackStrike.TryManualPlay(enemy), "Play non-pack Strike");
             await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
             AutoTestAssert.Equal(3, gem.DisplayAmount, "Non-pack card did not decrement GemOfUnity");
+            string gemDescStart = gem.DynamicDescription.GetFormattedText();
+            AutoTestAssert.True(gemDescStart.Contains("Packs not yet played:"), $"GemOfUnity shows remaining packs header (got: {gemDescStart})");
+            AutoTestAssert.True(gemDescStart.Contains("Core Set") && gemDescStart.Contains("Quiet") && gemDescStart.Contains("Batter"),
+                $"GemOfUnity lists all 3 remaining packs at combat start (got: {gemDescStart})");
+            AutoTestAssert.True(!gemDescStart.Contains("Packs played this combat:"), "GemOfUnity hides played header before any pack card is played");
 
             AutoTestAssert.True(core1.TryManualPlay(null), "Play CoreSet #1");
             await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
             AutoTestAssert.Equal(2, gem.DisplayAmount, "GemOfUnity remaining = 2 after CoreSet");
+            string gemDescAfterCore = gem.DynamicDescription.GetFormattedText();
+            int playedIdx = gemDescAfterCore.IndexOf("Packs played this combat:", StringComparison.Ordinal);
+            int remainingIdx = gemDescAfterCore.IndexOf("Packs not yet played:", StringComparison.Ordinal);
+            AutoTestAssert.True(playedIdx >= 0 && remainingIdx > playedIdx, $"GemOfUnity shows played and remaining sections after CoreSet (got: {gemDescAfterCore})");
+            string playedSection = gemDescAfterCore[playedIdx..remainingIdx];
+            string remainingSection = gemDescAfterCore[remainingIdx..];
+            AutoTestAssert.True(playedSection.Contains("Core Set"), "Core Set appears in played section");
+            AutoTestAssert.True(!remainingSection.Contains("Core Set") && remainingSection.Contains("Quiet") && remainingSection.Contains("Batter"),
+                "Remaining section lists only Quiet and Batter after CoreSet");
 
             AutoTestAssert.True(core2.TryManualPlay(null), "Play CoreSet #2 (duplicate pack)");
             await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
@@ -2698,6 +2712,11 @@ internal static partial class PackmasterAutoTestRunner
 
             AutoTestAssert.Equal(RelicStatus.Disabled, gem.Status, "GemOfUnity disabled after triggering once");
             AutoTestAssert.True(!gem.ShowCounter, "GemOfUnity hides counter after triggering");
+            string gemDescTriggered = gem.DynamicDescription.GetFormattedText();
+            AutoTestAssert.True(gemDescTriggered.Contains("Packs played this combat:") && !gemDescTriggered.Contains("Packs not yet played:"),
+                $"GemOfUnity hides remaining section once triggered (got: {gemDescTriggered})");
+            AutoTestAssert.True(gemDescTriggered.Contains("Core Set") && gemDescTriggered.Contains("Quiet") && gemDescTriggered.Contains("Batter"),
+                "GemOfUnity lists all 3 played packs after triggering");
             AutoTestAssert.Equal(blockBeforeThird + 20, player.Creature.Block, "GemOfUnity granted +20 Block");
             AutoTestAssert.Equal(1, player.Creature.GetPowerAmount<StrengthPower>(), "GemOfUnity granted +1 Strength");
             AutoTestAssert.Equal(1, player.Creature.GetPowerAmount<DexterityPower>(), "GemOfUnity granted +1 Dexterity");
