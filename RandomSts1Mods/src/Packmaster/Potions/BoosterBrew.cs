@@ -39,7 +39,8 @@ public sealed class BoosterBrew : PackmasterPotion
             .Select(c => (Card: c, Pack: PackRegistry.GetForCard(c)))
             .Where(x => x.Pack is not null)
             .GroupBy(x => x.Pack!)
-            .Select(g => g.Select(x => x.Card).ToList())
+            .OrderBy(g => g.Key.Id, StringComparer.Ordinal)
+            .Select(g => g.Select(x => x.Card).OrderBy(c => c.Id.Entry, StringComparer.Ordinal).ToList())
             .ToList();
 
         if (cardsByPack.Count == 0)

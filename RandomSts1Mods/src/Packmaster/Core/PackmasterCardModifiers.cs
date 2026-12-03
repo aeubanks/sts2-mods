@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using BaseLib.Patches.Saves;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
@@ -75,6 +76,122 @@ public sealed class CardModState
 public static class PackmasterCardModifiers
 {
     private static readonly ConditionalWeakTable<CardModel, CardModState> States = new();
+    private static bool _saveRegistered;
+
+    public static void Initialize()
+    {
+        if (_saveRegistered)
+            return;
+        _saveRegistered = true;
+
+        ExtendedSaveTypes.RegisterSavedValue<CardModel, string>(
+            "packmaster_card_mods",
+            getter: SerializeCardMods,
+            setter: DeserializeCardMods,
+            serializer: (val, writer) => writer.WriteString(val ?? string.Empty),
+            deserializer: reader => reader.ReadString());
+    }
+
+    private static string? SerializeCardMods(CardModel card)
+    {
+        if (!States.TryGetValue(card, out var s))
+            return null;
+
+        var parts = new List<string>();
+        if (s.IsModified) parts.Add("mod=1");
+        if (s.BonusBlockOnPlay > 0) parts.Add($"blk={s.BonusBlockOnPlay}");
+        if (s.DrawCardsOnPlay > 0) parts.Add($"drw={s.DrawCardsOnPlay}");
+        if (s.ChannelFrostOnPlay > 0) parts.Add($"frst={s.ChannelFrostOnPlay}");
+        if (s.ChannelLightningOnPlay > 0) parts.Add($"ltng={s.ChannelLightningOnPlay}");
+        if (s.GainCannonballOnPlay > 0) parts.Add($"cb={s.GainCannonballOnPlay}");
+        if (s.CannonballUpgraded) parts.Add("cbu=1");
+        if (s.ReduceDebuffsOnPlay > 0) parts.Add($"clns={s.ReduceDebuffsOnPlay}");
+        if (s.RollD6OnPlay > 0) parts.Add($"d6={s.RollD6OnPlay}");
+        if (s.EnergyNextTurnOnPlay > 0) parts.Add($"nrg={s.EnergyNextTurnOnPlay}");
+        if (s.TempStrengthOnPlay > 0) parts.Add($"tstr={s.TempStrengthOnPlay}");
+        if (s.HasPersist) parts.Add("prs=1");
+        if (s.ExtraPlayCount > 0) parts.Add($"xp={s.ExtraPlayCount}");
+        if (s.HasStrikeTag) parts.Add("stk=1");
+        if (s.HasClawTag) parts.Add("clw=1");
+        if (s.IsBasic) parts.Add("bsc=1");
+        if (s.MakeGhostClawCount > 0) parts.Add($"gc={s.MakeGhostClawCount}");
+        if (s.KillerQueenDamage > 0) parts.Add($"kq={s.KillerQueenDamage}");
+        if (s.IsOccult) parts.Add("occ=1");
+        return parts.Count > 0 ? string.Join(";", parts) : null;
+    }
+
+    private static void DeserializeCardMods(CardModel card, string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return;
+
+        var s = States.GetOrCreateValue(card);
+        foreach (var token in raw.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int eq = token.IndexOf('=');
+            if (eq <= 0 || eq >= token.Length - 1)
+                continue;
+
+            string key = token[..eq];
+            if (!int.TryParse(token[(eq + 1)..], out int val))
+                continue;
+
+            switch (key)
+            {
+                case "mod": s.IsModified = val != 0; break;
+                case "blk": s.BonusBlockOnPlay = val; break;
+                case "drw": s.DrawCardsOnPlay = val; break;
+                case "frst": s.ChannelFrostOnPlay = val; break;
+                case "ltng": s.ChannelLightningOnPlay = val; break;
+                case "cb": s.GainCannonballOnPlay = val; break;
+                case "cbu": s.CannonballUpgraded = val != 0; break;
+                case "clns": s.ReduceDebuffsOnPlay = val; break;
+                case "d6": s.RollD6OnPlay = val; break;
+                case "nrg": s.EnergyNextTurnOnPlay = val; break;
+                case "tstr": s.TempStrengthOnPlay = val; break;
+                case "prs": s.HasPersist = val != 0; break;
+                case "xp": s.ExtraPlayCount = val; break;
+                case "stk": s.HasStrikeTag = val != 0; break;
+                case "clw": s.HasClawTag = val != 0; break;
+                case "bsc": s.IsBasic = val != 0; break;
+                case "gc": s.MakeGhostClawCount = val; break;
+                case "kq": s.KillerQueenDamage = val; break;
+                case "occ": s.IsOccult = val != 0; break;
+            }
+        }
+    }
+
+    public static List<string> BuildModifierDescriptionLines(CardModState s)
+    {
+        var lines = new List<string>();
+        if (s.TempStrengthOnPlay > 0)
+            lines.Add($"Gain {s.TempStrengthOnPlay} temporary [gold]Strength[/gold].");
+        if (s.RollD6OnPlay > 0)
+            lines.Add(s.RollD6OnPlay == 1 ? "Roll a [gold]D6[/gold]." : $"Roll {s.RollD6OnPlay} [gold]D6s[/gold].");
+        if (s.ReduceDebuffsOnPlay > 0)
+            lines.Add($"Reduce debuffs by {s.ReduceDebuffsOnPlay}.");
+        if (s.ChannelFrostOnPlay > 0)
+            lines.Add($"Channel {s.ChannelFrostOnPlay} [gold]Frost[/gold].");
+        if (s.ChannelLightningOnPlay > 0)
+            lines.Add($"Channel {s.ChannelLightningOnPlay} [gold]Lightning[/gold].");
+        if (s.DrawCardsOnPlay > 0)
+            lines.Add(s.DrawCardsOnPlay == 1 ? "Draw 1 card." : $"Draw {s.DrawCardsOnPlay} cards.");
+        if (s.EnergyNextTurnOnPlay > 0)
+            lines.Add($"Next turn, gain {s.EnergyNextTurnOnPlay} Energy.");
+        if (s.HasPersist)
+            lines.Add("[gold]Persist[/gold] 2.");
+        if (s.BonusBlockOnPlay > 0)
+            lines.Add($"Gain {s.BonusBlockOnPlay} [gold]Block[/gold].");
+        if (s.GainCannonballOnPlay > 0)
+            lines.Add(s.GainCannonballOnPlay == 1
+                ? $"Add a [gold]Cannonball{(s.CannonballUpgraded ? "+" : "")}[/gold] to your hand."
+                : $"Add {s.GainCannonballOnPlay} [gold]Cannonballs{(s.CannonballUpgraded ? "+" : "")}[/gold] to your hand.");
+        if (s.ExtraPlayCount > 0)
+            lines.Add(s.ExtraPlayCount == 1 ? "Plays twice." : $"Plays {s.ExtraPlayCount + 1} times.");
+        if (s.AbsorbedCard is not null)
+            lines.Add($"Play [gold]{s.AbsorbedCard.Title}[/gold].");
+        return lines;
+    }
 
     private static readonly FieldInfo? CurrentUpgradeLevelField =
         typeof(CardModel).GetField("_currentUpgradeLevel", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -618,5 +735,29 @@ internal static class PackmasterCardModifierPatches
         {
             await TransmuteHelper.TransmuteCardAsync(choiceContext, owner, cardPlay.Card, PileType.Discard, removeOld: true);
         }
+    }
+}
+
+[HarmonyPatch]
+internal static class PackmasterCardModifierDescriptionPatch
+{
+    [HarmonyTargetMethod]
+    private static MethodBase TargetMethod() =>
+        typeof(CardModel)
+            .GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
+            .First(m => m.Name == "GetDescriptionForPile" && m.GetParameters().Length == 3);
+
+    [HarmonyPostfix]
+    private static void Postfix(CardModel __instance, ref string __result)
+    {
+        if (!PackmasterCardModifiers.TryGet(__instance, out var state) || state is null)
+            return;
+
+        var extraLines = PackmasterCardModifiers.BuildModifierDescriptionLines(state);
+        if (extraLines.Count == 0)
+            return;
+
+        string suffix = string.Join("\n", extraLines.Select(l => $"[purple]{l}[/purple]"));
+        __result = string.IsNullOrEmpty(__result) ? suffix : $"{__result}\n{suffix}";
     }
 }

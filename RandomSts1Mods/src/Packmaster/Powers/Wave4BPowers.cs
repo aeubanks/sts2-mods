@@ -217,6 +217,7 @@ public static class PixieHelper
                 && c.Type is CardType.Attack or CardType.Skill or CardType.Power
                 && (filterType is null || c.Type == filterType.Value)
                 && (filterCost is null || (!c.EnergyCost.CostsX && c.EnergyCost.Canonical == filterCost.Value)))
+            .OrderBy(c => c.Id.Entry, StringComparer.Ordinal)
             .ToList();
 
         if (candidates.Count == 0 && filterCost is not null)
@@ -226,6 +227,7 @@ public static class PixieHelper
                     && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare
                     && c.Type is CardType.Attack or CardType.Skill or CardType.Power
                     && (filterType is null || c.Type == filterType.Value))
+                .OrderBy(c => c.Id.Entry, StringComparer.Ordinal)
                 .ToList();
         }
 

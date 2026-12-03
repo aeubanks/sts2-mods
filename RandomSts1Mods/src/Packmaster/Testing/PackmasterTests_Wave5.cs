@@ -1,23 +1,36 @@
+using Godot;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Assets;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Entities.RestSite;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Localization;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Orbs;
 using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Runs;
 using Packmaster.Cards;
 using Packmaster.Cards.AllForOne;
 using Packmaster.Cards.Bulwark;
 using Packmaster.Cards.Creativity;
 using Packmaster.Cards.Defect;
+using Packmaster.Cards.Gems;
 using Packmaster.Cards.Ironclad;
 using Packmaster.Cards.Poison;
 using Packmaster.Cards.Silent;
 using Packmaster.Cards.Status;
 using Packmaster.Cards.Watcher;
+using Packmaster.Cards.WomanInBlue;
 using Packmaster.Config;
+using Packmaster.Core;
 using Packmaster.Packs;
+using Packmaster.Potions;
 using Packmaster.Powers;
+using Packmaster.Relics;
+using Packmaster.UI;
 
 namespace Packmaster.Testing;
 
@@ -34,6 +47,7 @@ internal static partial class PackmasterAutoTestRunner
         tests.Add(("PoisonPackInCombat", TestPoisonPackInCombat));
         tests.Add(("StatusPackInCombat", TestStatusPackInCombat));
         tests.Add(("PackFilterModConfig", TestPackFilterModConfig));
+        tests.Add(("BugFixesRegression", TestBugFixesRegression));
     }
 
     private static async Task TestIroncladPackInCombat()
@@ -512,5 +526,138 @@ internal static partial class PackmasterAutoTestRunner
         }
 
         return Task.CompletedTask;
+    }
+
+    private static async Task TestBugFixesRegression()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_BUGFIX_01");
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+
+        // 1. Bug #3: Rest site Socket Gem works WITHOUT HandyHaversack, is a FREE rest site action,
+        // displays modifier text on the card, and survives serialization!
+        var haversack = player.Relics.FirstOrDefault(r => r is HandyHaversack);
+        if (haversack is not null)
+            await RelicCmd.Remove(haversack);
+
+        var deckGem = player.RunState.CreateCard<TempStrengthGem>(player);
+        CardCmd.Upgrade(deckGem); // 2 uses
+        await CardPileCmd.Add(deckGem, PileType.Deck);
+        player.Gold = 100;
+
+        var sync = RunManager.Instance.RestSiteSynchronizer;
+        sync.BeginRestSite();
+        var optionsBefore = sync.GetLocalOptions();
+        int socketIdx = optionsBefore.ToList().FindIndex(o => o is PackmasterSocketGemRestSiteOption);
+        AutoTestAssert.True(socketIdx >= 0, "Socket Gem rest site option generated even without HandyHaversack");
+        AutoTestAssert.True(optionsBefore[socketIdx].IsEnabled, "Socket Gem rest site option is enabled");
+
+        // Socket use 1/2 via real RestSiteSynchronizer.ChooseLocalOption!
+        bool socketed1 = await sync.ChooseLocalOption(socketIdx);
+        AutoTestAssert.True(socketed1, "Socket Gem ChooseLocalOption succeeded (use 1/2)");
+        AutoTestAssert.Equal(75, player.Gold, "Spent 25 Gold on 1st Socket Gem");
+        var optionsAfter1 = sync.GetLocalOptions();
+        AutoTestAssert.True(optionsAfter1.OfType<HealRestSiteOption>().Any(), "Free Socket Gem left Heal rest site option enabled");
+        AutoTestAssert.True(optionsAfter1.OfType<SmithRestSiteOption>().Any(), "Free Socket Gem left Smith rest site option enabled");
+        AutoTestAssert.True(optionsAfter1.OfType<PackmasterSocketGemRestSiteOption>().Any(), "Socket Gem stayed available for 2nd Gem use");
+
+        // Verify socketed card shows modifier text AND survives save/load round-trip!
+        var modifiedCard = AutoTestAssert.NotNull(
+            player.Deck.Cards.FirstOrDefault(PackmasterCardModifiers.IsModified),
+            "Target deck card was modified by TempStrengthGem");
+        string modDesc = modifiedCard.GetDescriptionForPile(PileType.Deck);
+        AutoTestAssert.True(modDesc.Contains("temporary", StringComparison.OrdinalIgnoreCase),
+            $"Modified card description displays Gem effect (got: {modDesc})");
+
+        var roundTripped = CardModel.FromSerializable(modifiedCard.ToSerializable());
+        AutoTestAssert.True(PackmasterCardModifiers.IsModified(roundTripped), "Gem IsModified survived CardModel serialization");
+        AutoTestAssert.True(
+            PackmasterCardModifiers.TryGet(roundTripped, out var rtState) && rtState is { TempStrengthOnPlay: 2 },
+            "TempStrengthOnPlay survived CardModel serialization");
+
+        // 2. Bug #4: Burn (IgnitePower) renders on enemy NHealthBar just like Poison!
+        var hbScene = PreloadManager.Cache.GetScene("res://scenes/combat/health_bar.tscn");
+        var healthBar = hbScene.Instantiate<NHealthBar>();
+        var root = ((SceneTree)Engine.GetMainLoop()).Root;
+        root.AddChild(healthBar);
+        try
+        {
+            healthBar.SetCreature(enemy);
+            await PowerCmd.Apply<IgnitePower>(new ThrowingPlayerChoiceContext(), enemy, 10m, player.Creature, null);
+            healthBar.RefreshValues();
+
+            var burnFg = AutoTestAssert.NotNull(
+                PackmasterBurnHealthBarPatch.GetBurnForeground(healthBar),
+                "PackmasterBurnForeground created inside NHealthBar");
+            AutoTestAssert.True(burnFg.Visible, "Burn foreground visible when enemy has Ignite");
+
+            var hpFg = AccessTools.Field(typeof(NHealthBar), "_hpForeground")?.GetValue(healthBar) as Control;
+            AutoTestAssert.True(hpFg is { Visible: true }, "HP foreground still visible for non-lethal Ignite");
+
+            // Make Ignite lethal -> HP foreground hides and Burn spans from 0!
+            await PowerCmd.Apply<IgnitePower>(new ThrowingPlayerChoiceContext(), enemy, enemy.CurrentHp, player.Creature, null);
+            healthBar.RefreshValues();
+            AutoTestAssert.True(burnFg.Visible, "Burn foreground visible for lethal Ignite");
+            AutoTestAssert.True(burnFg.OffsetLeft <= 0.01f, "Lethal Ignite Burn bar starts at left edge (0)");
+            AutoTestAssert.True(hpFg is { Visible: false }, "HP foreground hidden when Ignite is lethal");
+        }
+        finally
+        {
+            healthBar.QueueFree();
+        }
+
+        // 3. Bug #5: WomanInBlue vial cards have NO duplicate Exhaust keyword!
+        CardModel[] vials =
+        [
+            combatState.CreateCard<FireVial>(player),
+            combatState.CreateCard<ExplosiveVial>(player),
+            combatState.CreateCard<BlockVial>(player),
+            combatState.CreateCard<AttackVial>(player),
+            combatState.CreateCard<DynamicVial>(player),
+            combatState.CreateCard<ToxicVial>(player),
+            combatState.CreateCard<ChaosVial>(player),
+            combatState.CreateCard<MetallicVial>(player),
+            combatState.CreateCard<VialOfMemory>(player),
+        ];
+        foreach (var vial in vials)
+        {
+            string desc = vial.GetDescriptionForPile(PileType.Hand);
+            int exhaustCount = CountSubstringOccurrences(desc, "Exhaust");
+            AutoTestAssert.Equal(1, exhaustCount, $"{vial.GetType().Name} unupgraded has exactly 1 Exhaust keyword (desc: {desc})");
+
+            CardCmd.Upgrade(vial);
+            string upgDesc = vial.GetDescriptionForPile(PileType.Hand);
+            int upgExhaustCount = CountSubstringOccurrences(upgDesc, "Exhaust");
+            AutoTestAssert.Equal(1, upgExhaustCount, $"{vial.GetType().Name}+ has exactly 1 Exhaust mention (desc: {upgDesc})");
+        }
+        var quickBrew = combatState.CreateCard<QuickBrew>(player);
+        AutoTestAssert.Equal(0, CountSubstringOccurrences(quickBrew.GetDescriptionForPile(PileType.Hand), "Exhaust"), "QuickBrew Power has 0 Exhaust keywords");
+
+        // 4. Bug #6: Packmaster potion sprites are full-sized 256x256!
+        PotionModel[] potions =
+        [
+            ModelDb.Potion<DivinePotion>(),
+            ModelDb.Potion<BoosterBrew>(),
+            ModelDb.Potion<ModdersDelight>(),
+            ModelDb.Potion<SmithingOil>(),
+        ];
+        foreach (var potion in potions)
+        {
+            var tex = AutoTestAssert.NotNull(potion.Image, $"{potion.GetType().Name}.Image loaded");
+            AutoTestAssert.Equal(256, (int)tex.GetWidth(), $"{potion.GetType().Name} width is 256");
+            AutoTestAssert.Equal(256, (int)tex.GetHeight(), $"{potion.GetType().Name} height is 256");
+        }
+    }
+
+    private static int CountSubstringOccurrences(string text, string value)
+    {
+        int count = 0;
+        int idx = 0;
+        while ((idx = text.IndexOf(value, idx, StringComparison.OrdinalIgnoreCase)) >= 0)
+        {
+            count++;
+            idx += value.Length;
+        }
+        return count;
     }
 }

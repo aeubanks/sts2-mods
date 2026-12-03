@@ -196,6 +196,7 @@ public static class PrismaticHelper
                     ? c.Type == typeFilter.Value
                     : c.Type is CardType.Attack or CardType.Skill or CardType.Power)
                 && c.CanBeGeneratedInCombat)
+            .OrderBy(c => c.Id.Entry, StringComparer.Ordinal)
             .ToList();
 
         var result = new List<CardModel>();

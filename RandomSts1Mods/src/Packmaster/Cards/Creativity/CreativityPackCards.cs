@@ -348,6 +348,7 @@ public sealed class StrikingStrike : PackmasterCard
             .Where(c => c.Tags.Contains(CardTag.Strike)
                 && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare
                 && c.CanBeGeneratedInCombat)
+            .OrderBy(c => c.Id.Entry, StringComparer.Ordinal)
             .ToList();
 
         if (strikes.Count == 0)

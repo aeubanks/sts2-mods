@@ -52,6 +52,7 @@ public sealed class DifferentStrikes()
             .Where(c => c.CanBeGeneratedInCombat
                 && c.Tags.Contains(CardTag.Strike)
                 && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare)
+            .OrderBy(c => c.Id.Entry, StringComparer.Ordinal)
             .ToList();
 
         CardModel created;

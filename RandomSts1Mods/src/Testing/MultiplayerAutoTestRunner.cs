@@ -29,6 +29,7 @@ using MegaCrit.Sts2.Core.Settings;
 using MegaCrit.Sts2.Core.Timeline;
 using MegaCrit.Sts2.Core.Timeline.Epochs;
 using MegaCrit.Sts2.Core.Unlocks;
+using Packmaster.Cards.CoreSet;
 using Packmaster.Character;
 using Packmaster.Config;
 using Packmaster.Packs;
@@ -134,6 +135,17 @@ internal static class MultiplayerAutoTestRunner
             SaveManager.Instance.Progress.ObtainEpochOverride(EpochModel.GetId<NeowEpoch>(), EpochState.Revealed);
             PackmasterConfig.AllPacksMode = false;
             PackmasterConfig.PacksPerRun = 7;
+            PackmasterConfig.SetAllPacksEnabled(true);
+            // Deliberately give Client a DIFFERENT Pack Filter in dual_packmaster to verify cross-peer sync!
+            if (scenario == "dual_packmaster" && !isHost)
+            {
+                PackmasterConfig.SetPackEnabled(PackDefinitions.QuietId, false);
+                PackmasterConfig.SetPackEnabled(PackDefinitions.BitingColdId, false);
+                PackmasterConfig.SetPackEnabled(PackDefinitions.WarlockId, false);
+                PackmasterConfig.SetPackEnabled(PackDefinitions.EvenOddId, false);
+                PackmasterConfig.SetPackEnabled(PackDefinitions.HighEnergyId, false);
+                PackmasterConfig.SetPackEnabled(PackDefinitions.BatterId, false);
+            }
 
             CharacterModel hostChar = scenario == "dual_packmaster"
                 ? ModelDb.Character<ThePackmaster>()
@@ -392,6 +404,14 @@ internal static class MultiplayerAutoTestRunner
         var packsBtn = topBar!.RightContainer?.GetNodeOrNull<Control>(PackmasterTopBarPatch.ButtonNodeName);
         Assert(packsBtn is not null, "PackmasterActivePacksButton mounted in TopBar");
 
+        // Capture the local player's pre-chosen draft preview packs BEFORE clicking Pick 1!
+        await WaitUntil(
+            () => runState.CurrentRoom is EventRoom er && er.LocalMutableEvent is Neow n && n.CurrentOptions.Count > 0,
+            "Neow draft options ready for pre-chosen pack check");
+        var preChosenPreview = PackRunState.GetActivePackIds(localPlayer)!.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert(preChosenPreview.Count == 4, $"Expected 4 pre-chosen packs (CoreSet + 3 random) during Neow Pick 1, got {preChosenPreview.Count}");
+        Log($"Pre-chosen packs during Neow Pick 1: {string.Join(",", preChosenPreview.OrderBy(x => x))}");
+
         // Host picks option 0 on every draft step; Client picks last option on every draft step.
         await CompleteLocalNeowAsync(runState, pickLastDraftOption: !isHost);
 
@@ -399,6 +419,10 @@ internal static class MultiplayerAutoTestRunner
         await WaitUntil(
             () => PackRunState.HasPersistedActivePacks(pHost) && PackRunState.HasPersistedActivePacks(pClient),
             "Both Packmasters' drafted packs persisted across peers");
+
+        // Wait a few frames for any deferred FinalPacks sync packet to land on both peers.
+        for (int i = 0; i < 10; i++)
+            await NextFrame();
 
         var hostPacks = PackRunState.GetActivePackIds(pHost)!;
         var clientPacks = PackRunState.GetActivePackIds(pClient)!;
@@ -409,6 +433,24 @@ internal static class MultiplayerAutoTestRunner
         Assert(hostPacks.Count == PackmasterConfig.PacksPerRun, $"Host pack count expected {PackmasterConfig.PacksPerRun}, got {hostPacks.Count}");
         Assert(clientPacks.Count == PackmasterConfig.PacksPerRun, $"Client pack count expected {PackmasterConfig.PacksPerRun}, got {clientPacks.Count}");
         Assert(!hostPacks.SetEquals(clientPacks), "Host and Client Packmasters must have distinct drafted pack sets");
+
+        // Bug #2 check: EVERY pre-chosen pack shown during Neow Pick 1 MUST remain in our final packs (zero swap!).
+        var myFinalPacks = PackRunState.GetActivePackIds(localPlayer)!;
+        foreach (var preId in preChosenPreview)
+        {
+            Assert(myFinalPacks.Contains(preId), $"Pre-chosen pack '{preId}' was unexpectedly swapped after Neow draft!");
+        }
+
+        // Cross-peer Pack Filter sync check: Client disabled 6 packs; NEITHER Host nor Client may include them in Client's active packs!
+        string[] clientDisabled =
+        [
+            PackDefinitions.QuietId, PackDefinitions.BitingColdId, PackDefinitions.WarlockId,
+            PackDefinitions.EvenOddId, PackDefinitions.HighEnergyId, PackDefinitions.BatterId
+        ];
+        foreach (var disId in clientDisabled)
+        {
+            Assert(!clientPacks.Contains(disId), $"Client's disabled pack '{disId}' leaked into Client active packs on {_role}!");
+        }
 
         // Verify per-player card reward pools strictly match each player's own pack set!
         var hostPoolCards = CardCreationOptions.ForRoom(pHost, RoomType.Monster).GetPossibleCards(pHost).ToList();
@@ -427,6 +469,74 @@ internal static class MultiplayerAutoTestRunner
         NCapstoneContainer.Instance?.Close();
         await NextFrame();
         Assert(!PackmasterPacksViewScreen.IsOpen, "PackmasterPacksViewScreen closed cleanly");
+
+        // Bug #1 check: Enter real multiplayer combat and have BOTH Host & Client play DestinyDraw over ENet!
+        var neow = (Neow)((EventRoom)runState.CurrentRoom!).LocalMutableEvent;
+        if (!neow.IsFinished && neow.CurrentOptions.Any(o => o.IsProceed))
+        {
+            int proceedIdx = neow.CurrentOptions.ToList().FindIndex(o => o.IsProceed);
+            RunManager.Instance.EventSynchronizer.ChooseLocalOption(proceedIdx);
+            await WaitUntil(() => neow.IsFinished, "Local Neow event finished");
+        }
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        for (int i = 0; i < 5; i++)
+            await NextFrame();
+
+        var firstPoint = runState.Map.StartingMapPoint.Children.First();
+        RunManager.Instance.MapSelectionSynchronizer.OnLocalPlayerVotedFor(firstPoint.coord);
+
+        await WaitUntil(
+            () => runState.CurrentRoom is CombatRoom
+                && CombatManager.Instance.IsInProgress
+                && !CombatManager.Instance.PlayerActionsDisabled
+                && pHost.PlayerCombatState is { Hand.Cards.Count: >= 5 }
+                && pClient.PlayerCombatState is { Hand.Cards.Count: >= 5 }
+                && RunManager.Instance.ActionExecutor.CurrentlyRunningAction == null,
+            "Both Packmasters entered multiplayer combat for DestinyDraw test",
+            timeoutSeconds: 30.0);
+
+        for (int i = 0; i < 10; i++)
+            await NextFrame();
+
+        var combatState = ((CombatRoom)runState.CurrentRoom!).CombatState;
+        var hostDd = combatState.CreateCard<DestinyDraw>(pHost);
+        var clientDd = combatState.CreateCard<DestinyDraw>(pClient);
+        await CardPileCmd.Add(hostDd, PileType.Hand, CardPilePosition.Bottom, null, skipVisuals: false);
+        await CardPileCmd.Add(clientDd, PileType.Hand, CardPilePosition.Bottom, null, skipVisuals: false);
+        pHost.PlayerCombatState!.GainEnergy(3);
+        pClient.PlayerCombatState!.GainEnergy(3);
+
+        for (int i = 0; i < 10; i++)
+            await NextFrame();
+
+        if (isHost)
+        {
+            Log("Host playing DestinyDraw over ENet...");
+            RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(new PlayCardAction(hostDd, null));
+        }
+
+        await WaitUntil(
+            () => pHost.PlayerCombatState.ExhaustPile.Cards.Any(c => c is DestinyDraw),
+            "Host DestinyDraw resolved on both peers",
+            timeoutSeconds: 25.0);
+
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        for (int i = 0; i < 10; i++)
+            await NextFrame();
+
+        if (!isHost)
+        {
+            Log("Client playing DestinyDraw over ENet (with Client's custom filtered packs!)...");
+            RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(new PlayCardAction(clientDd, null));
+        }
+
+        await WaitUntil(
+            () => pClient.PlayerCombatState.ExhaustPile.Cards.Any(c => c is DestinyDraw),
+            "Client DestinyDraw resolved on both peers",
+            timeoutSeconds: 25.0);
+
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        Log("Both Host and Client DestinyDraw plays resolved cleanly with zero divergence!");
     }
 
     private static async Task RunMutatorAndArchitectScenarioAsync(RunState runState, bool isHost)

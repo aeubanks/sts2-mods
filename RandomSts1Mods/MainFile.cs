@@ -7,6 +7,7 @@ using HarmonyLib;
 using MegaCrit.Sts2.Core.Logging;
 using MegaCrit.Sts2.Core.Modding;
 using Packmaster.Config;
+using Packmaster.Core;
 using Packmaster.Packs;
 using Packmaster.Testing;
 using RandomSts1Mods.Testing;
@@ -28,6 +29,7 @@ public static class MainFile
         ModConfigRegistry.Register(ModId, new PackmasterConfig());
         PackDefinitions.RegisterAll();
         PackRunState.Initialize();
+        PackmasterCardModifiers.Initialize();
 
         var harmony = new Harmony(ModId);
         harmony.PatchAll(assembly);

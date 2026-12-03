@@ -2,11 +2,29 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Models;
+using Packmaster.Character;
 
 namespace Packmaster.Packs;
 
 public static class PackHelper
 {
+    /// <summary>
+    /// Returns all canonical Packmaster cards in a deterministic cross-platform order (ordinal by ModelId.Entry).
+    /// Always use this instead of raw CardPool.AllCards before indexing with RNG in multiplayer.
+    /// </summary>
+    public static List<CardModel> GetSortedPackmasterCards() =>
+        ModelDb.CardPool<PackmasterCardPool>().AllCards
+            .OrderBy(c => c.Id.Entry, StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>
+    /// Returns all canonical cards in ModelDb in a deterministic cross-platform order (ordinal by ModelId.Entry).
+    /// Always use this instead of raw ModelDb.AllCards before indexing with RNG in multiplayer.
+    /// </summary>
+    public static List<CardModel> GetSortedAllCards() =>
+        ModelDb.AllCards
+            .OrderBy(c => c.Id.Entry, StringComparer.Ordinal)
+            .ToList();
     public static bool HasSynergy(CardModel card)
     {
         var hand = card.Owner?.PlayerCombatState?.Hand.Cards;

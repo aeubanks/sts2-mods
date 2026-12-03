@@ -17,6 +17,7 @@ public static class PackRunState
     private sealed class RunPackData
     {
         public Dictionary<ulong, HashSet<string>> ByPlayer { get; } = new();
+        public Dictionary<ulong, HashSet<string>> DraftPreviewByPlayer { get; } = new();
         public HashSet<string>? LegacyRunWide { get; set; }
     }
 
@@ -170,7 +171,13 @@ public static class PackRunState
         if (PackRegistry.AllPacks.Count == 0)
             return null;
 
-        if (PackmasterConfig.AllPacksMode)
+        bool isRemoteMultiplayerPlayer = player is not null
+            && player.RunState is { Players.Count: > 1 }
+            && !LocalContext.IsMe(player);
+
+        // Local AllPacksMode applies in singleplayer and for the local player,
+        // but must never override a remote multiplayer peer's synced active packs.
+        if (PackmasterConfig.AllPacksMode && !isRemoteMultiplayerPlayer)
         {
             return PackmasterConfig.AreAllPacksEnabled()
                 ? null
@@ -194,6 +201,9 @@ public static class PackRunState
             {
                 return data.LegacyRunWide;
             }
+
+            if (data.DraftPreviewByPlayer.TryGetValue(player.NetId, out var preview) && preview.Count > 0)
+                return preview;
         }
 
         // Non-persisting deterministic fallback when queried before an explicit draft (e.g., debug/test combat).
@@ -206,15 +216,16 @@ public static class PackRunState
         if (PackRegistry.AllPacks.Count == 0)
             return null;
 
-        if (PackmasterConfig.AllPacksMode)
-        {
-            return PackmasterConfig.AreAllPacksEnabled()
-                ? null
-                : new HashSet<string>(PackmasterConfig.GetEnabledPacks().Select(p => p.Id), StringComparer.OrdinalIgnoreCase);
-        }
-
         if (state is null || !state.Players.Any(p => p.Character is ThePackmaster))
+        {
+            if (PackmasterConfig.AllPacksMode)
+            {
+                return PackmasterConfig.AreAllPacksEnabled()
+                    ? null
+                    : new HashSet<string>(PackmasterConfig.GetEnabledPacks().Select(p => p.Id), StringComparer.OrdinalIgnoreCase);
+            }
             return null;
+        }
 
         var scoped = CurrentScopedPlayer;
         if (scoped is not null && scoped.Character is ThePackmaster && ReferenceEquals(scoped.RunState, state))
@@ -226,6 +237,36 @@ public static class PackRunState
 
         var firstPackmaster = state.Players.FirstOrDefault(p => p.Character is ThePackmaster);
         return GetActivePackIds(firstPackmaster);
+    }
+
+    /// <summary>
+    /// Stores the in-progress Neow draft packs (pre-chosen + picked so far) so UI displays such as
+    /// the top bar match Neow during drafting without marking the draft as persisted/completed.
+    /// </summary>
+    internal static void SetDraftPreviewPacks(Player player, IEnumerable<string> packIds)
+    {
+        var state = player.RunState;
+        if (state is null)
+            return;
+
+        var set = new HashSet<string>(packIds, StringComparer.OrdinalIgnoreCase);
+        var data = _persistedByRun.GetOrCreateValue(state);
+        if (set.Count == 0)
+            data.DraftPreviewByPlayer.Remove(player.NetId);
+        else
+            data.DraftPreviewByPlayer[player.NetId] = set;
+
+        ActivePacksChanged?.Invoke(state, player);
+    }
+
+    internal static void ClearDraftPreviewPacks(Player player)
+    {
+        if (player.RunState is not { } state)
+            return;
+        if (_persistedByRun.TryGetValue(state, out var data) && data.DraftPreviewByPlayer.Remove(player.NetId))
+        {
+            ActivePacksChanged?.Invoke(state, player);
+        }
     }
 
     public static IReadOnlyList<PackDefinition> GetActivePackDefinitions(Player? player)
@@ -298,12 +339,14 @@ public static class PackRunState
         if (set.Count == 0)
         {
             data.ByPlayer.Remove(player.NetId);
-            if (data.ByPlayer.Count == 0 && data.LegacyRunWide is null)
+            data.DraftPreviewByPlayer.Remove(player.NetId);
+            if (data.ByPlayer.Count == 0 && data.DraftPreviewByPlayer.Count == 0 && data.LegacyRunWide is null)
                 _persistedByRun.Remove(state);
         }
         else
         {
             data.ByPlayer[player.NetId] = set;
+            data.DraftPreviewByPlayer.Remove(player.NetId);
             RandomSts1Mods.MainFile.Logger.Info(
                 $"Persisted Packmaster active packs for player {player.NetId} ({set.Count}): {string.Join(", ", set)}");
         }

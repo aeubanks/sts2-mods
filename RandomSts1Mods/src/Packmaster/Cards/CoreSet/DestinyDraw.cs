@@ -1,8 +1,8 @@
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.Factories;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
-using Packmaster.Character;
 using Packmaster.Packs;
 
 namespace Packmaster.Cards.CoreSet;
@@ -17,12 +17,15 @@ public sealed class DestinyDraw()
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         var activeIds = PackRunState.GetActivePackIds(Owner);
-        var eligibleByPack = ModelDb.CardPool<PackmasterCardPool>().AllCards
-            .Where(c => c.CanBeGeneratedInCombat && c is not DestinyDraw)
+        var eligibleCards = CardFactory.FilterForCombat(PackHelper.GetSortedPackmasterCards())
+            .Where(c => c is not DestinyDraw);
+
+        var eligibleByPack = eligibleCards
             .Select(c => (Card: c, Pack: PackRegistry.GetForCard(c)))
             .Where(x => x.Pack is not null && (activeIds is null || activeIds.Contains(x.Pack.Id)))
             .GroupBy(x => x.Pack!)
-            .Select(g => g.Select(x => x.Card).ToList())
+            .OrderBy(g => g.Key.Id, StringComparer.Ordinal)
+            .Select(g => g.Select(x => x.Card).OrderBy(c => c.Id.Entry, StringComparer.Ordinal).ToList())
             .ToList();
 
         if (eligibleByPack.Count == 0)
@@ -63,7 +66,7 @@ public sealed class DestinyDraw()
         if (picked is not null)
         {
             if (!picked.EnergyCost.CostsX && picked.EnergyCost.Canonical >= 0)
-                picked.EnergyCost.SetThisTurn(0, reduceOnly: true);
+                picked.SetToFreeThisTurn();
 
             await CardPileCmd.AddGeneratedCardToCombat(picked, PileType.Hand, Owner);
         }

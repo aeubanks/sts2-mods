@@ -11,6 +11,8 @@ namespace Packmaster.Character;
 
 public class PackmasterCardPool : CustomCardPoolModel
 {
+    private CardModel[]? _sortedAllCards;
+
     public override string Title => ThePackmaster.CharacterId;
 
     public override string BigEnergyIconPath => "res://Packmaster/images/charui/big_energy.png";
@@ -21,12 +23,18 @@ public class PackmasterCardPool : CustomCardPoolModel
 
     public override bool IsColorless => false;
 
+    public override IEnumerable<CardModel> AllCards =>
+        _sortedAllCards ??= base.AllCards
+            .OrderBy(c => c.Id.Entry, StringComparer.Ordinal)
+            .ToArray();
+
     protected override IEnumerable<CardModel> FilterThroughEpochs(UnlockState unlockState, IEnumerable<CardModel> cards)
     {
-        var baseFiltered = base.FilterThroughEpochs(unlockState, cards);
+        var baseFiltered = base.FilterThroughEpochs(unlockState, cards)
+            .OrderBy(c => c.Id.Entry, StringComparer.Ordinal);
         var activePacks = ResolveActivePackIds(unlockState);
         if (activePacks is null)
-            return baseFiltered;
+            return baseFiltered.ToList();
 
         return baseFiltered.Where(card =>
             PackRegistry.GetForCard(card) is { } pack

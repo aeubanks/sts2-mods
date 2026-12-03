@@ -1,14 +1,22 @@
+using System.Reflection;
+using HarmonyLib;
 using MegaCrit.Sts2.Core.CardSelection;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.RestSite;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.Hooks;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Orbs;
 using MegaCrit.Sts2.Core.Models.Powers;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Vfx;
+using MegaCrit.Sts2.Core.Runs;
 using Packmaster.Core;
 using Packmaster.Powers;
 
@@ -26,47 +34,60 @@ public sealed class PackmasterSocketGemRestSiteOption(Player owner) : RestSiteOp
 {
     public const int GoldCost = 25;
 
+    private CardModel? _lastSocketedCard;
+
     public override string OptionId => "PACKMASTER_SOCKET_GEM";
+
+    public override IEnumerable<string> AssetPaths => base.AssetPaths.Concat(NCardSmithVfx.AssetPaths);
 
     public override bool IsEnabled =>
         Owner.Gold >= GoldCost && GetGems(Owner).Count > 0 && GetSocketableCards(Owner).Count > 0;
 
+    internal static bool IsGem(CardModel card) => card is PackmasterGemCard;
+
+    internal static bool IsSocketableTarget(CardModel card) =>
+        card is not PackmasterGemCard
+        && !PackmasterCardModifiers.IsModified(card)
+        && card.EnergyCost.Canonical >= 1
+        && !card.Keywords.Contains(CardKeyword.Unplayable);
+
     private static List<CardModel> GetGems(Player player) =>
-        player.Deck.Cards.Where(c => c is PackmasterGemCard).ToList();
+        player.Deck.Cards.Where(IsGem).ToList();
 
     private static List<CardModel> GetSocketableCards(Player player) =>
-        player.Deck.Cards.Where(c =>
-            c is not PackmasterGemCard
-            && !PackmasterCardModifiers.IsModified(c)
-            && c.EnergyCost.Canonical >= 1
-            && !c.Keywords.Contains(CardKeyword.Unplayable)).ToList();
+        player.Deck.Cards.Where(IsSocketableTarget).ToList();
 
     public override async Task<bool> OnSelect()
     {
+        _lastSocketedCard = null;
         if (!IsEnabled)
             return false;
 
-        var gems = GetGems(Owner);
-        var targets = GetSocketableCards(Owner);
-        if (gems.Count == 0 || targets.Count == 0)
-            return false;
-
         var gemPrompt = new LocString("rest_site_ui", "OPTION_PACKMASTER_SOCKET_GEM.selectGemPrompt");
-        var gemPrefs = new CardSelectorPrefs(gemPrompt, 1) { Cancelable = true };
-        var chosenGem = (await CardSelectCmd.FromSimpleGrid(
-            new BlockingPlayerChoiceContext(), gems, Owner, gemPrefs)).FirstOrDefault() as PackmasterGemCard;
+        var gemPrefs = new CardSelectorPrefs(gemPrompt, 1)
+        {
+            Cancelable = true,
+            RequireManualConfirmation = true
+        };
+        var chosenGem = (await CardSelectCmd.FromDeckGeneric(
+            Owner, gemPrefs, IsGem)).FirstOrDefault() as PackmasterGemCard;
         if (chosenGem is null)
             return false;
 
         var targetPrompt = new LocString("rest_site_ui", "OPTION_PACKMASTER_SOCKET_GEM.selectTargetPrompt");
-        var targetPrefs = new CardSelectorPrefs(targetPrompt, 1) { Cancelable = true };
-        var chosenTarget = (await CardSelectCmd.FromSimpleGrid(
-            new BlockingPlayerChoiceContext(), targets, Owner, targetPrefs)).FirstOrDefault();
+        var targetPrefs = new CardSelectorPrefs(targetPrompt, 1)
+        {
+            Cancelable = true,
+            RequireManualConfirmation = true
+        };
+        var chosenTarget = (await CardSelectCmd.FromDeckGeneric(
+            Owner, targetPrefs, IsSocketableTarget)).FirstOrDefault();
         if (chosenTarget is null)
             return false;
 
         await PlayerCmd.LoseGold(GoldCost, Owner);
         chosenGem.ApplyGemModifier(chosenTarget);
+        _lastSocketedCard = chosenTarget;
 
         if (chosenGem.IsUpgraded)
         {
@@ -76,6 +97,125 @@ public sealed class PackmasterSocketGemRestSiteOption(Player owner) : RestSiteOp
         else
         {
             await CardPileCmd.RemoveFromDeck(chosenGem);
+        }
+
+        // Socket Gem is a free rest site action: do not disable remaining rest site options!
+        PackmasterSocketGemRestSitePatches.MarkFreeRestSiteAction(Owner);
+        return true;
+    }
+
+    public override async Task DoLocalPostSelectVfx(CancellationToken ct = default)
+    {
+        if (_lastSocketedCard is null)
+            return;
+
+        var vfx = NCardSmithVfx.Create([_lastSocketedCard]);
+        if (vfx is not null)
+        {
+            NRun.Instance?.GlobalUi.CardPreviewContainer.AddChildSafely(vfx);
+            await Cmd.CustomScaledWait(0.8f, 1.5f, ignoreCombatEnd: false, ct);
+        }
+    }
+}
+
+[HarmonyPatch]
+internal static class PackmasterSocketGemRestSitePatches
+{
+    private static readonly HashSet<ulong> FreeRestSitePlayerNetIds = [];
+
+    private static readonly FieldInfo? PlayerCollectionField =
+        AccessTools.Field(typeof(RestSiteSynchronizer), "_playerCollection");
+    private static readonly FieldInfo? RestSitesField =
+        AccessTools.Field(typeof(RestSiteSynchronizer), "_restSites");
+
+    internal static void MarkFreeRestSiteAction(Player player)
+    {
+        FreeRestSitePlayerNetIds.Add(player.NetId);
+    }
+
+    [HarmonyPatch(typeof(RestSiteOption), nameof(RestSiteOption.Generate))]
+    [HarmonyPostfix]
+    private static void AddSocketGemOptionPostfix(Player player, List<RestSiteOption> __result)
+    {
+        if (!player.Deck.Cards.Any(PackmasterSocketGemRestSiteOption.IsGem))
+            return;
+        if (__result.OfType<PackmasterSocketGemRestSiteOption>().Any())
+            return;
+
+        __result.Add(new PackmasterSocketGemRestSiteOption(player));
+    }
+
+    [HarmonyPatch(typeof(Hook), nameof(Hook.ShouldDisableRemainingRestSiteOptions))]
+    [HarmonyPrefix]
+    private static bool KeepRemainingOptionsForFreeSocketGem(Player player, ref bool __result)
+    {
+        if (FreeRestSitePlayerNetIds.Remove(player.NetId))
+        {
+            __result = false;
+            return false;
+        }
+        return true;
+    }
+
+    [HarmonyPatch(typeof(RestSiteSynchronizer), "ChooseOption")]
+    [HarmonyPrefix]
+    private static void CaptureChosenOptionPrefix(
+        RestSiteSynchronizer __instance,
+        Player player,
+        int optionIndex,
+        out RestSiteOption? __state)
+    {
+        __state = null;
+        var options = __instance.GetOptionsForPlayer(player);
+        if (optionIndex >= 0 && optionIndex < options.Count && options[optionIndex] is PackmasterSocketGemRestSiteOption opt)
+        {
+            __state = opt;
+        }
+    }
+
+    [HarmonyPatch(typeof(RestSiteSynchronizer), "ChooseOption")]
+    [HarmonyPostfix]
+    private static void ReAddFreeSocketGemIfStillAvailablePostfix(
+        RestSiteSynchronizer __instance,
+        Player player,
+        RestSiteOption? __state,
+        ref Task<bool> __result)
+    {
+        if (__state is not PackmasterSocketGemRestSiteOption socketOpt)
+            return;
+
+        __result = KeepSocketOptionAliveAsync(__instance, player, socketOpt, __result);
+    }
+
+    private static async Task<bool> KeepSocketOptionAliveAsync(
+        RestSiteSynchronizer synchronizer,
+        Player player,
+        PackmasterSocketGemRestSiteOption socketOpt,
+        Task<bool> originalTask)
+    {
+        bool succeeded = await originalTask;
+        // Clear any leftover marker if OnSelect returned false or threw.
+        FreeRestSitePlayerNetIds.Remove(player.NetId);
+
+        if (!succeeded || !socketOpt.IsEnabled)
+            return succeeded;
+
+        // RestSiteSynchronizer removed the chosen option at optionIndex; re-add it at the end
+        // while the player still has >= 25 Gold, a Gem, and a socketable card so they can socket multiple Gems!
+        if (PlayerCollectionField?.GetValue(synchronizer) is IPlayerCollection collection
+            && RestSitesField?.GetValue(synchronizer) is System.Collections.IList restSites)
+        {
+            int slot = collection.GetPlayerSlotIndex(player);
+            if (slot >= 0 && slot < restSites.Count)
+            {
+                var entry = restSites[slot];
+                var optionsField = entry?.GetType().GetField("options", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                if (optionsField?.GetValue(entry) is List<RestSiteOption> mutableOptions
+                    && !mutableOptions.OfType<PackmasterSocketGemRestSiteOption>().Any())
+                {
+                    mutableOptions.Add(socketOpt);
+                }
+            }
         }
 
         return true;

@@ -1,5 +1,7 @@
 using Godot;
 using HarmonyLib;
+using MegaCrit.Sts2.Core.Context;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Events;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.HoverTips;
@@ -8,6 +10,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Events;
 using MegaCrit.Sts2.Core.Nodes.Events;
 using MegaCrit.Sts2.Core.Random;
+using MegaCrit.Sts2.Core.Runs;
 using Packmaster.Character;
 using Packmaster.Config;
 
@@ -34,10 +37,9 @@ internal static class NeowPackDraftPatch
     private static bool Prefix(Neow __instance, ref IReadOnlyList<EventOption> __result)
     {
         var owner = __instance.Owner;
-        if (owner?.Character is not ThePackmaster || PackmasterConfig.AllPacksMode)
+        if (owner?.Character is not ThePackmaster)
             return true;
 
-        var runState = owner.RunState;
         if (PackRunState.HasPersistedActivePacks(owner))
             return true;
 
@@ -45,28 +47,150 @@ internal static class NeowPackDraftPatch
         if (allPacks.Count == 0)
             return true;
 
+        bool isLocal = LocalContext.IsMe(owner);
+        PackDraftConfig config;
+        if (isLocal)
+        {
+            config = PackDraftConfig.FromLocalConfig();
+            PackRunStateSync.BroadcastDraftPlan(owner, config);
+        }
+        else if (PackRunStateSync.TryGetRemoteDraftPlan(owner.NetId, out var syncedPlan))
+        {
+            config = syncedPlan;
+        }
+        else
+        {
+            // Never apply the local peer's Pack Filter to a remote Packmaster; use neutral defaults until their DraftPlan arrives.
+            config = PackDraftConfig.Default;
+        }
+
+        if (TryBuildInitialDraftOptions(__instance, owner, config, out var draftOptions, out var immediateFinalPacks))
+        {
+            __result = draftOptions;
+            return false;
+        }
+
+        if (immediateFinalPacks is not null)
+        {
+            PackRunState.SetActivePacksForPlayer(owner, immediateFinalPacks);
+            if (isLocal)
+                PackRunStateSync.BroadcastFinalPacksDeferred(owner, immediateFinalPacks);
+        }
+
+        return true;
+    }
+
+    internal static void ApplyRemoteDraftPlanIfActive(Player remotePlayer, PackDraftConfig plan)
+    {
+        if (PackRunState.HasPersistedActivePacks(remotePlayer))
+            return;
+
+        var neow = TryGetActiveNeow(remotePlayer);
+        if (neow is null || neow.IsFinished)
+            return;
+
+        // Only rebuild if the remote player hasn't already advanced past Pick 1!
+        bool isAtInitialDraft = neow.CurrentOptions.Count > 0
+            && neow.CurrentOptions.All(o => o.TextKey.StartsWith($"{DraftKeyPrefix}1_", StringComparison.Ordinal));
+        bool isAtVanillaNeow = neow.CurrentOptions.Count > 0
+            && neow.CurrentOptions.All(o => !o.TextKey.StartsWith(DraftKeyPrefix, StringComparison.Ordinal));
+        if (!isAtInitialDraft && !isAtVanillaNeow)
+            return;
+
+        if (TryBuildInitialDraftOptions(neow, remotePlayer, plan, out var draftOptions, out var immediateFinalPacks))
+        {
+            SetEventState(neow, neow.InitialDescription, draftOptions);
+            return;
+        }
+
+        if (immediateFinalPacks is not null)
+        {
+            PackRunState.SetActivePacksForPlayer(remotePlayer, immediateFinalPacks);
+        }
+
+        if (isAtInitialDraft)
+        {
+            using (PackRunState.ScopePlayer(remotePlayer))
+            {
+                var neowOptions = GenerateInitialOptionsWrapper(neow);
+                SetEventState(neow, neow.InitialDescription, neowOptions);
+            }
+        }
+    }
+
+    internal static void EnsureRemoteNeowExitedDraftIfNeeded(Player remotePlayer)
+    {
+        var neow = TryGetActiveNeow(remotePlayer);
+        if (neow is null || neow.IsFinished)
+            return;
+
+        if (neow.CurrentOptions.Any(o => o.TextKey.StartsWith(DraftKeyPrefix, StringComparison.Ordinal)))
+        {
+            using (PackRunState.ScopePlayer(remotePlayer))
+            {
+                var neowOptions = GenerateInitialOptionsWrapper(neow);
+                SetEventState(neow, neow.InitialDescription, neowOptions);
+            }
+        }
+    }
+
+    private static Neow? TryGetActiveNeow(Player player)
+    {
+        try
+        {
+            var synchronizer = RunManager.Instance.EventSynchronizer;
+            if (synchronizer is null || synchronizer.Events.Count == 0)
+                return null;
+            return synchronizer.GetEventForPlayer(player) as Neow;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static bool TryBuildInitialDraftOptions(
+        Neow neow,
+        Player owner,
+        PackDraftConfig config,
+        out IReadOnlyList<EventOption> draftOptions,
+        out List<string>? immediateFinalPacks)
+    {
+        draftOptions = [];
+        immediateFinalPacks = null;
+
+        var allPacks = PackRegistry.AllPacks;
         var chosen = new List<string>();
         var remaining = new List<PackDefinition>();
         foreach (var pack in allPacks)
         {
             if (pack.AlwaysInclude)
                 chosen.Add(pack.Id);
-            else if (PackmasterConfig.IsPackEnabled(pack.Id))
+            else if (config.IsPackEnabled(pack.Id))
                 remaining.Add(pack);
         }
 
+        if (config.AllPacksMode)
+        {
+            // In multiplayer, explicitly persist the enabled pack list when Pack Filter disables any packs
+            // (or in singleplayer leave unpersisted so AllPacksMode stays transparent).
+            if (owner.RunState.Players.Count > 1)
+            {
+                immediateFinalPacks = chosen.Concat(remaining.Select(p => p.Id)).ToList();
+            }
+            return false;
+        }
+
         int enabledTotal = chosen.Count + remaining.Count;
-        int targetCount = Math.Min(PackmasterConfig.PacksPerRun, enabledTotal);
+        int targetCount = Math.Min(config.PacksPerRun, enabledTotal);
         int slotsToFill = targetCount - chosen.Count;
         if (slotsToFill <= 0 || remaining.Count <= slotsToFill)
         {
-            PackRunState.SetActivePacksForPlayer(
-                owner,
-                slotsToFill <= 0 ? chosen : chosen.Concat(remaining.Select(p => p.Id)));
-            return true;
+            immediateFinalPacks = (slotsToFill <= 0 ? chosen : chosen.Concat(remaining.Select(p => p.Id))).ToList();
+            return false;
         }
 
-        var rng = new Rng((uint)StringHelper.GetDeterministicHashCode(PackRunState.GetDraftSeed(runState, owner)));
+        var rng = new Rng((uint)StringHelper.GetDeterministicHashCode(PackRunState.GetDraftSeed(owner.RunState, owner)));
         int choicePicks = Math.Min(MaxChoicePicks, slotsToFill);
         int randomPicks = slotsToFill - choicePicks;
 
@@ -77,8 +201,11 @@ internal static class NeowPackDraftPatch
             remaining.RemoveAt(idx);
         }
 
-        __result = BuildDraftOptions(__instance, chosen, remaining, rng, pickIndex: 1, totalPicks: choicePicks);
-        return false;
+        // Publish pre-chosen draft packs so Top Bar UI matches Neow while drafting!
+        PackRunState.SetDraftPreviewPacks(owner, chosen);
+
+        draftOptions = BuildDraftOptions(neow, chosen, remaining, rng, pickIndex: 1, totalPicks: choicePicks);
+        return true;
     }
 
     private static IReadOnlyList<EventOption> BuildDraftOptions(
@@ -134,6 +261,8 @@ internal static class NeowPackDraftPatch
 
         if (pickIndex < totalPicks && remaining.Count > 0)
         {
+            PackRunState.SetDraftPreviewPacks(neow.Owner!, chosen);
+
             int nextPick = pickIndex + 1;
             var pageDesc = new LocString("gameplay_ui", "PACKMASTER-DRAFT_PAGE.description");
             pageDesc.Add("Pick", nextPick);
@@ -145,8 +274,14 @@ internal static class NeowPackDraftPatch
             return Task.CompletedTask;
         }
 
-        // Draft complete: persist chosen packs for this Packmaster, then let vanilla Neow generate fresh blessings using the drafted pool!
+        // Draft complete: persist chosen packs for this Packmaster, broadcast authoritatively in multiplayer,
+        // then let vanilla Neow generate fresh blessings using the drafted pool!
         PackRunState.SetActivePacksForPlayer(neow.Owner!, chosen);
+        if (LocalContext.IsMe(neow.Owner!))
+        {
+            PackRunStateSync.BroadcastFinalPacksDeferred(neow.Owner!, chosen);
+        }
+
         using (PackRunState.ScopePlayer(neow.Owner))
         {
             var neowOptions = GenerateInitialOptionsWrapper(neow);
