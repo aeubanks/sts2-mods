@@ -647,6 +647,54 @@ internal static partial class PackmasterAutoTestRunner
             AutoTestAssert.Equal(256, (int)tex.GetWidth(), $"{potion.GetType().Name} width is 256");
             AutoTestAssert.Equal(256, (int)tex.GetHeight(), $"{potion.GetType().Name} height is 256");
         }
+
+        // 5. VigorPower + MakeshiftSwordPower vs Entomancer (PersonalHivePower creates Dazed mid-attack):
+        // Verify Vigor gained mid-attack does not leave a stale commandToModify and continues boosting subsequent attacks!
+        var pcs = player.PlayerCombatState!;
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Discard);
+        await PlayerCmd.GainEnergy(6, player);
+        await CreatureCmd.SetMaxAndCurrentHp(enemy, 200m);
+        await PowerCmd.Apply<MakeshiftSwordPower>(new ThrowingPlayerChoiceContext(), player.Creature, 3m, player.Creature, null);
+        await PowerCmd.Apply<PersonalHivePower>(new ThrowingPlayerChoiceContext(), enemy, 1m, enemy, null);
+
+        var s1 = combatState.CreateCard<PackmasterStrike>(player);
+        var s2 = combatState.CreateCard<PackmasterStrike>(player);
+        var s3 = combatState.CreateCard<PackmasterStrike>(player);
+        var s4 = combatState.CreateCard<PackmasterStrike>(player);
+        await CardPileCmd.Add(s1, PileType.Hand);
+        await CardPileCmd.Add(s2, PileType.Hand);
+        await CardPileCmd.Add(s3, PileType.Hand);
+        await CardPileCmd.Add(s4, PileType.Hand);
+
+        // Attack #1 (0 Vigor): deals 6, Entomancer PersonalHive creates Dazed -> MakeshiftSword grants 3 Vigor.
+        int hpBefore1 = enemy.CurrentHp;
+        AutoTestAssert.True(s1.TryManualPlay(enemy), "Play Strike #1 vs PersonalHive");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(6, hpBefore1 - enemy.CurrentHp, "Strike #1 dealt base 6 damage");
+        AutoTestAssert.Equal(3, player.Creature.GetPowerAmount<VigorPower>(), "MakeshiftSword granted 3 Vigor from Entomancer Dazed");
+
+        // Attack #2 (3 Vigor): deals 6 + 3 = 9, Entomancer PersonalHive creates Dazed mid-attack -> +3 Vigor, consumes 3 -> 3 Vigor remains!
+        int hpBefore2 = enemy.CurrentHp;
+        AutoTestAssert.True(s2.TryManualPlay(enemy), "Play Strike #2 vs PersonalHive");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(9, hpBefore2 - enemy.CurrentHp, "Strike #2 boosted by 3 Vigor (dealt 9)");
+        AutoTestAssert.Equal(3, player.Creature.GetPowerAmount<VigorPower>(), "3 Vigor remains after mid-attack MakeshiftSword gain + original 3 consumed");
+
+        // Attack #3 (3 Vigor from surviving VigorPower instance!): MUST still boost damage to 9 (previously dealt 6 with stale commandToModify!).
+        int hpBefore3 = enemy.CurrentHp;
+        AutoTestAssert.True(s3.TryManualPlay(enemy), "Play Strike #3 vs PersonalHive");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(9, hpBefore3 - enemy.CurrentHp, "Strike #3 STILL boosted by surviving 3 Vigor (dealt 9)");
+        AutoTestAssert.Equal(3, player.Creature.GetPowerAmount<VigorPower>(), "3 Vigor remains after Strike #3");
+
+        // Remove PersonalHive -> Attack #4 deals 9 and consumes all remaining Vigor cleanly to 0!
+        await PowerCmd.Remove<PersonalHivePower>(enemy);
+        int hpBefore4 = enemy.CurrentHp;
+        AutoTestAssert.True(s4.TryManualPlay(enemy), "Play Strike #4 after PersonalHive removed");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(9, hpBefore4 - enemy.CurrentHp, "Strike #4 boosted by 3 Vigor (dealt 9)");
+        AutoTestAssert.Equal(0, player.Creature.GetPowerAmount<VigorPower>(), "All Vigor consumed cleanly to 0");
     }
 
     private static int CountSubstringOccurrences(string text, string value)
