@@ -160,14 +160,16 @@ public sealed class TheTower()
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        bool wasAlive = cardPlay.Target.IsAlive;
-        await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
+        bool shouldTriggerFatal = cardPlay.Target.Powers.All(p => p.ShouldOwnerDeathTriggerFatal());
+        var attack = await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
             .FromCard(this, cardPlay)
             .Targeting(cardPlay.Target)
             .WithHitFx("vfx/vfx_attack_blunt")
             .Execute(choiceContext);
 
-        if (wasAlive && !cardPlay.Target.IsAlive && CombatState is not null)
+        if (shouldTriggerFatal
+            && attack.Results.SelectMany(r => r).Any(r => r.WasTargetKilled)
+            && CombatState is not null)
         {
             var nextTarget = Owner.RunState.Rng.CombatTargets.NextItem(CombatState.HittableEnemies);
             if (nextTarget is not null)

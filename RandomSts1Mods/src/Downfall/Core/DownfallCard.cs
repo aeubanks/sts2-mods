@@ -18,4 +18,10 @@ public abstract class DownfallCard(
 
     public override string PortraitPath => $"res://Downfall/images/{CharacterKey}/cards/{PortraitKey}.png";
     public override string CustomPortraitPath => $"res://Downfall/images/{CharacterKey}/cards/big/{PortraitKey}.png";
+
+    public override bool CanBeGeneratedInCombat =>
+        Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare;
+
+    public override bool CanBeGeneratedByModifiers =>
+        Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare;
 }

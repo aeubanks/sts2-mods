@@ -512,9 +512,15 @@ public sealed class FlawlessPrismPower : PackmasterPower
 
 public sealed class QuirionDryadPower : PackmasterPower
 {
-    private readonly HashSet<ModelId> _playedPools = new();
+    private HashSet<ModelId> _playedPools = new();
 
     protected override string IconKey => "quirion_dryad";
+
+    protected override void DeepCloneFields()
+    {
+        base.DeepCloneFields();
+        _playedPools = new HashSet<ModelId>(_playedPools);
+    }
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 

@@ -158,7 +158,9 @@ public sealed class AttackVial : ExhaustiveOnUpgradeVial
         if (CombatState is not null)
         {
             var pool = ModelDb.CardPool<PackmasterCardPool>().AllCards
-                .Where(c => c.Type == CardType.Attack && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare)
+                .Where(c => c.CanBeGeneratedInCombat
+                    && c.Type == CardType.Attack
+                    && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare)
                 .ToList();
             var rng = Owner.RunState.Rng.CombatCardGeneration;
             var choices = new List<CardModel>();

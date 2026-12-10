@@ -240,11 +240,17 @@ public sealed class Thoughtweaving : PackmasterCard
 // 9. Voracious Sigil — 2E Rare Skill: (Innate.) Absorb a random Skill in hand. Play all cards this has Absorbed.
 public sealed class VoraciousSigil : PackmasterCard
 {
-    private readonly List<CardModel> _absorbed = new();
+    private List<CardModel> _absorbed = new();
 
     public VoraciousSigil() : base(2, CardType.Skill, CardRarity.Rare, TargetType.Self) { }
 
     public int AbsorbedCount => _absorbed.Count;
+
+    protected override void DeepCloneFields()
+    {
+        base.DeepCloneFields();
+        _absorbed = new List<CardModel>(_absorbed);
+    }
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {

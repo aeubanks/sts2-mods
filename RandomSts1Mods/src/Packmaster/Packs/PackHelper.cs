@@ -1,13 +1,53 @@
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Context;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Nodes.Vfx;
 using Packmaster.Character;
 
 namespace Packmaster.Packs;
 
 public static class PackHelper
 {
+    /// <summary>
+    /// Matches vanilla AllForOne / Scrape filtering: true 0-cost playable cards only.
+    /// Excludes X-cost cards, unplayable -1-cost Status/Curse cards (e.g. Infection, Dazed, Wound),
+    /// and any non-Attack/Skill/Power cards.
+    /// </summary>
+    public static bool IsZeroCostPlayableCard(CardModel card) =>
+        !card.EnergyCost.CostsX
+        && card.EnergyCost.Canonical >= 0
+        && card.EnergyCost.GetWithModifiers(CostModifiers.All) == 0
+        && card.Type is CardType.Attack or CardType.Skill or CardType.Power;
+
+    /// <summary>
+    /// Permanently upgrades a card in the player's master Deck on Fatal, even when the Fatal hit
+    /// killed the last enemy in combat (which sets <c>CombatManager.Instance.IsEnding = true</c>
+    /// and would cause vanilla <c>CardCmd.Upgrade</c> to silently abort).
+    /// </summary>
+    public static void UpgradeDeckCardOnFatal(CardModel card)
+    {
+        if (!card.IsUpgradable)
+            return;
+
+        if (card.Pile?.Type == PileType.Deck)
+        {
+            card.Owner.RunState.CurrentMapPointHistoryEntry?
+                .GetEntry(card.Owner.NetId)
+                .UpgradedCards.Add(card.Id);
+        }
+
+        card.UpgradeInternal();
+        card.FinalizeUpgradeInternal();
+
+        if (LocalContext.IsMine(card) && card.Pile?.Type == PileType.Deck)
+        {
+            NRun.Instance?.GlobalUi.CardPreviewContainer?.AddChildSafely(NCardUpgradeVfx.Create(card));
+        }
+    }
     /// <summary>
     /// Returns all canonical Packmaster cards in a deterministic cross-platform order (ordinal by ModelId.Entry).
     /// Always use this instead of raw CardPool.AllCards before indexing with RNG in multiplayer.

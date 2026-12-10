@@ -62,7 +62,13 @@ public sealed class FinalFormPower : PackmasterPower
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
-    private readonly List<CardModel> _storedCards = new();
+    private List<CardModel> _storedCards = new();
+
+    protected override void DeepCloneFields()
+    {
+        base.DeepCloneFields();
+        _storedCards = new List<CardModel>(_storedCards);
+    }
 
     public void StoreCard(CardModel card) => _storedCards.Add(card);
 
@@ -213,6 +219,7 @@ public static class PixieHelper
     {
         var candidates = ModelDb.AllCards
             .Where(c => c.Pool != owner.Character.CardPool
+                && c.CanBeGeneratedInCombat
                 && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare
                 && c.Type is CardType.Attack or CardType.Skill or CardType.Power
                 && (filterType is null || c.Type == filterType.Value)
@@ -224,6 +231,7 @@ public static class PixieHelper
         {
             candidates = ModelDb.AllCards
                 .Where(c => c.Pool != owner.Character.CardPool
+                    && c.CanBeGeneratedInCombat
                     && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare
                     && c.Type is CardType.Attack or CardType.Skill or CardType.Power
                     && (filterType is null || c.Type == filterType.Value))
@@ -413,7 +421,13 @@ public sealed class HoldCardPower : PackmasterPower
     public override PowerType Type => PowerType.Debuff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
-    private readonly List<(Player Owner, CardModel Card)> _held = new();
+    private List<(Player Owner, CardModel Card)> _held = new();
+
+    protected override void DeepCloneFields()
+    {
+        base.DeepCloneFields();
+        _held = new List<(Player Owner, CardModel Card)>(_held);
+    }
 
     public void HoldCard(Player owner, CardModel card) => _held.Add((owner, card));
 

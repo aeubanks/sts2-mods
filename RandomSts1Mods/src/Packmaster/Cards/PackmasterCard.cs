@@ -24,6 +24,12 @@ public abstract class PackmasterCard(
     public override string PortraitPath => VanillaPortraitOverride ?? $"res://Packmaster/images/card_portraits/{PortraitKey}.png";
     public override string CustomPortraitPath => VanillaPortraitOverride ?? $"res://Packmaster/images/card_portraits/big/{PortraitKey}.png";
 
+    public override bool CanBeGeneratedInCombat =>
+        Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare;
+
+    public override bool CanBeGeneratedByModifiers =>
+        Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare;
+
     protected bool HasSynergy => PackHelper.HasSynergy(this);
 
     public IEnumerable<LocString> GetTypeModifiers()

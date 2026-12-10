@@ -1,11 +1,15 @@
+using Downfall.Core;
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Assets;
+using MegaCrit.Sts2.Core.Combat;
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.RestSite;
+using MegaCrit.Sts2.Core.Factories;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Helpers;
+using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Orbs;
@@ -14,23 +18,35 @@ using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Runs;
 using Packmaster.Cards;
 using Packmaster.Cards.AllForOne;
+using Packmaster.Cards.BardInspire;
 using Packmaster.Cards.Bulwark;
+using Packmaster.Cards.Claw;
 using Packmaster.Cards.Creativity;
 using Packmaster.Cards.Defect;
+using Packmaster.Cards.Farmer;
 using Packmaster.Cards.Gems;
+using Packmaster.Cards.GoddessOfExplosions;
+using Packmaster.Cards.HighEnergy;
 using Packmaster.Cards.Ironclad;
+using Packmaster.Cards.Legacy;
+using Packmaster.Cards.MonsterHunter;
+using Packmaster.Cards.Orb;
 using Packmaster.Cards.Poison;
+using Packmaster.Cards.Rip;
 using Packmaster.Cards.Silent;
 using Packmaster.Cards.Status;
 using Packmaster.Cards.Watcher;
 using Packmaster.Cards.WomanInBlue;
+using Packmaster.Character;
 using Packmaster.Config;
 using Packmaster.Core;
+using Packmaster.Orbs;
 using Packmaster.Packs;
 using Packmaster.Potions;
 using Packmaster.Powers;
 using Packmaster.Relics;
 using Packmaster.UI;
+using VanillaCards = MegaCrit.Sts2.Core.Models.Cards;
 
 namespace Packmaster.Testing;
 
@@ -48,6 +64,8 @@ internal static partial class PackmasterAutoTestRunner
         tests.Add(("StatusPackInCombat", TestStatusPackInCombat));
         tests.Add(("PackFilterModConfig", TestPackFilterModConfig));
         tests.Add(("BugFixesRegression", TestBugFixesRegression));
+        tests.Add(("BugFixesAuditRegression", TestBugFixesAuditRegression));
+        tests.Add(("LessonLearnedFatalLastEnemy", TestLessonLearnedFatalLastEnemy));
     }
 
     private static async Task TestIroncladPackInCombat()
@@ -695,6 +713,171 @@ internal static partial class PackmasterAutoTestRunner
         await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
         AutoTestAssert.Equal(9, hpBefore4 - enemy.CurrentHp, "Strike #4 boosted by 3 Vigor (dealt 9)");
         AutoTestAssert.Equal(0, player.Creature.GetPowerAmount<VigorPower>(), "All Vigor consumed cleanly to 0");
+    }
+
+    private static async Task TestBugFixesAuditRegression()
+    {
+        // 1. Audit ALL Packmaster & Downfall cards (unupgraded + upgraded) for duplicate rendered keyword lines.
+        string[] autoKeywords = ["Exhaust.", "Innate.", "Retain.", "Ethereal.", "Unplayable."];
+        var dupes = new List<string>();
+        foreach (var canonical in ModelDb.AllCards)
+        {
+            if (canonical is not (PackmasterCard or DownfallCard))
+                continue;
+
+            for (int upg = 0; upg <= 1; upg++)
+            {
+                var card = (CardModel)canonical.MutableClone();
+                if (upg == 1)
+                {
+                    if (!card.IsUpgradable)
+                        continue;
+                    card.UpgradeInternal(silent: true);
+                    card.FinalizeUpgradeInternal();
+                }
+
+                string rendered = card.GetDescriptionForPile(PileType.None);
+                // Strip BBCode tags so [gold]Exhaust.[/gold] and plain Exhaust. are counted consistently.
+                string plain = System.Text.RegularExpressions.Regex.Replace(rendered, @"\[[^\]]+\]", "");
+                foreach (var kw in autoKeywords)
+                {
+                    int matches = System.Text.RegularExpressions.Regex.Matches(
+                        plain,
+                        $@"(?:^|\n|\.\s+){System.Text.RegularExpressions.Regex.Escape(kw)}(?=$|\n|\s)").Count;
+                    if (matches > 1)
+                    {
+                        dupes.Add($"{card.Id.Entry}{(upg == 1 ? "+" : "")}: '{kw}' x{matches}");
+                    }
+                }
+            }
+        }
+        AutoTestAssert.Equal(0, dupes.Count, $"Zero duplicate auto-rendered keywords across all cards (found: {string.Join(", ", dupes.Take(10))})");
+
+        // 2. Audit Token/Choice cards excluded from generated pools (GhostClaw, ShiftingAttack, ShiftingBlock, etc.).
+        var leakedTokens = ModelDb.AllCards
+            .Where(c => c is PackmasterCard or DownfallCard)
+            .Where(c => c.Rarity == CardRarity.Token && (c.CanBeGeneratedInCombat || c.CanBeGeneratedByModifiers))
+            .Select(c => c.Id.Entry)
+            .ToList();
+        AutoTestAssert.Equal(0, leakedTokens.Count, $"Zero Token cards allowed in generated pools (found: {string.Join(", ", leakedTokens.Take(10))})");
+
+        AutoTestAssert.True(!ModelDb.Card<GhostClaw>().CanBeGeneratedInCombat, "GhostClaw excluded from combat generation");
+        AutoTestAssert.True(!ModelDb.Card<ShiftingAttack>().CanBeGeneratedInCombat, "ShiftingAttack excluded from combat generation");
+        AutoTestAssert.True(!ModelDb.Card<ShiftingBlock>().CanBeGeneratedInCombat, "ShiftingBlock excluded from combat generation");
+        AutoTestAssert.True(!ModelDb.Card<RipArtCard>().CanBeGeneratedInCombat, "RipArtCard excluded from combat generation");
+        AutoTestAssert.True(!ModelDb.Card<Cannonball>().CanBeGeneratedInCombat, "Cannonball excluded from combat generation");
+        AutoTestAssert.True(!ModelDb.Card<Fertilizer>().CanBeGeneratedInCombat, "Fertilizer excluded from combat generation");
+        AutoTestAssert.True(!ModelDb.Card<Miracle>().CanBeGeneratedInCombat, "Miracle excluded from combat generation");
+        AutoTestAssert.True(!ModelDb.Card<PmLessonLearned>().CanBeGeneratedInCombat, "PmLessonLearned excluded from combat generation");
+        AutoTestAssert.True(!ModelDb.Card<CarvingKnife>().CanBeGeneratedInCombat, "CarvingKnife excluded from combat generation");
+
+        var filteredCombat = CardFactory.FilterForCombat(ModelDb.CardPool<PackmasterCardPool>().AllCards).ToList();
+        AutoTestAssert.True(!filteredCombat.Any(c => c.Rarity == CardRarity.Token), "CardFactory.FilterForCombat excludes all Packmaster Token cards");
+
+        // 3. HoverTip coverage for Oblivion Orb, Fallout Power, and Packmaster Orbs.
+        var emptinessTips = ModelDb.Card<Emptiness>().HoverTips.OfType<HoverTip>().ToList();
+        AutoTestAssert.True(emptinessTips.Any(t => t.Title == "Oblivion" && !string.IsNullOrWhiteSpace(t.Description)), "Emptiness shows Oblivion orb hover tip");
+        AutoTestAssert.True(emptinessTips.Any(t => t.Title == "Ruin" && !string.IsNullOrWhiteSpace(t.Description)), "Emptiness shows Ruin power hover tip");
+
+        var chainTips = ModelDb.Card<ChainReaction>().HoverTips.OfType<HoverTip>().ToList();
+        AutoTestAssert.True(chainTips.Any(t => t.Title == "Fallout" && !string.IsNullOrWhiteSpace(t.Description)), "ChainReaction shows Fallout power hover tip");
+
+        var atomicTips = ModelDb.Card<AtomicPiledriver>().HoverTips.OfType<HoverTip>().ToList();
+        AutoTestAssert.True(atomicTips.Any(t => t.Title == "Fallout" && !string.IsNullOrWhiteSpace(t.Description)), "AtomicPiledriver shows Fallout power hover tip");
+
+        var oblivionOrbTips = ModelDb.Orb<OblivionOrb>().HoverTips.OfType<HoverTip>().ToList();
+        AutoTestAssert.True(oblivionOrbTips.Any(t => t.Title == "Oblivion" && !string.IsNullOrWhiteSpace(t.Description)), "OblivionOrb exposes own description");
+        AutoTestAssert.True(oblivionOrbTips.Any(t => t.Title == "Ruin" && !string.IsNullOrWhiteSpace(t.Description)), "OblivionOrb exposes Ruin hover tip");
+
+        // 4. Death animation support for ThePackmaster.
+        AutoTestAssert.True(
+            DownfallSpriteAnimatorHelper.TryGetIdleStyle(ModelDb.Character<ThePackmaster>(), out var pmIdleStyle),
+            "ThePackmaster is supported by DownfallSpriteAnimatorHelper");
+        AutoTestAssert.Equal(DownfallIdleStyle.Grounded, pmIdleStyle, "ThePackmaster uses Grounded idle style");
+
+        // 5. PmAllForOne & PmScrape must NOT return/keep Infection or Dazed (-1 cost Status cards),
+        //    while still returning/keeping real 0-cost playable cards.
+        var (player, _, combatState) = await StartCombatAsync("PM_AUDIT_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+        var enemy = combatState.HittableEnemies.First();
+        await CreatureCmd.SetMaxAndCurrentHp(enemy, 200m);
+
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+        foreach (var c in pcs.DiscardPile.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+
+        var infection1 = combatState.CreateCard<VanillaCards.Infection>(player);
+        var dazed1 = combatState.CreateCard<VanillaCards.Dazed>(player);
+        var zeroAtk = combatState.CreateCard<GhostClaw>(player);
+        var oneCostAtk = combatState.CreateCard<PackmasterStrike>(player);
+        await CardPileCmd.Add(infection1, PileType.Discard);
+        await CardPileCmd.Add(dazed1, PileType.Discard);
+        await CardPileCmd.Add(zeroAtk, PileType.Discard);
+        await CardPileCmd.Add(oneCostAtk, PileType.Discard);
+
+        var afo = combatState.CreateCard<PmAllForOne>(player);
+        await CardPileCmd.Add(afo, PileType.Hand);
+        AutoTestAssert.True(afo.TryManualPlay(enemy), "Play PmAllForOne");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        AutoTestAssert.True(pcs.Hand.Cards.Contains(zeroAtk), "PmAllForOne pulled back 0-cost Attack");
+        AutoTestAssert.True(!pcs.Hand.Cards.Contains(infection1), "PmAllForOne did NOT pull back Infection");
+        AutoTestAssert.True(!pcs.Hand.Cards.Contains(dazed1), "PmAllForOne did NOT pull back Dazed");
+        AutoTestAssert.True(!pcs.Hand.Cards.Contains(oneCostAtk), "PmAllForOne did NOT pull back 1-cost Attack");
+
+        // Test PmScrape with Infection and 0-cost Attack on top of Draw Pile.
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Discard);
+        foreach (var c in pcs.DrawPile.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Discard);
+
+        var infection2 = combatState.CreateCard<VanillaCards.Infection>(player);
+        var zeroSkill = combatState.CreateCard<Miracle>(player);
+        await CardPileCmd.Add(infection2, PileType.Draw, CardPilePosition.Top);
+        await CardPileCmd.Add(zeroSkill, PileType.Draw, CardPilePosition.Top);
+
+        var scrape = combatState.CreateCard<PmScrape>(player);
+        await CardPileCmd.Add(scrape, PileType.Hand);
+        AutoTestAssert.True(scrape.TryManualPlay(enemy), "Play PmScrape");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        AutoTestAssert.True(pcs.Hand.Cards.Contains(zeroSkill), "PmScrape kept 0-cost playable card in Hand");
+        AutoTestAssert.True(!pcs.Hand.Cards.Contains(infection2), "PmScrape discarded Infection");
+
+        // 6. SkipNextTurnPower runs in AfterAutoPrePlayPhaseEnteredLate (NOT AfterPlayerTurnStart),
+        //    so start-of-turn Flow hooks complete before the turn is ended.
+        await PowerCmd.Apply<SkipNextTurnPower>(new ThrowingPlayerChoiceContext(), player.Creature, 1m, player.Creature, null);
+        var skipPower = player.Creature.GetPower<SkipNextTurnPower>();
+        AutoTestAssert.NotNull(skipPower, "SkipNextTurnPower applied");
+        await skipPower!.AfterPlayerTurnStart(new ThrowingPlayerChoiceContext(), player);
+        AutoTestAssert.Equal(1, player.Creature.GetPowerAmount<SkipNextTurnPower>(), "SkipNextTurnPower does NOT consume during AfterPlayerTurnStart");
+        await skipPower.AfterAutoPrePlayPhaseEnteredLate(new ThrowingPlayerChoiceContext(), player);
+        AutoTestAssert.Equal(0, player.Creature.GetPowerAmount<SkipNextTurnPower>(), "SkipNextTurnPower triggers and decrements in AfterAutoPrePlayPhaseEnteredLate");
+    }
+
+    private static async Task TestLessonLearnedFatalLastEnemy()
+    {
+        // PmLessonLearned Fatal upgrade MUST work even when killing the LAST enemy in combat (IsEnding == true)!
+        var (llPlayer, _, llCombat) = await StartCombatAsync("PM_LL_FATAL_01");
+        await PrepCombatArenaAsync(llPlayer, llCombat);
+        var llEnemies = llCombat.HittableEnemies.ToList();
+        for (int i = 1; i < llEnemies.Count; i++)
+        {
+            await CreatureCmd.Kill(llEnemies[i]);
+        }
+        var lastEnemy = llCombat.HittableEnemies.Single();
+        await CreatureCmd.SetMaxAndCurrentHp(lastEnemy, 5m);
+
+        int upgradedBefore = llPlayer.Deck.Cards.Count(c => c.IsUpgraded);
+        var lessonLearned = llCombat.CreateCard<PmLessonLearned>(llPlayer);
+        await CardPileCmd.Add(lessonLearned, PileType.Hand);
+        AutoTestAssert.True(lessonLearned.TryManualPlay(lastEnemy), "Play PmLessonLearned killing last enemy");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        int upgradedAfter = llPlayer.Deck.Cards.Count(c => c.IsUpgraded);
+        AutoTestAssert.Equal(upgradedBefore + 1, upgradedAfter, "PmLessonLearned permanently upgraded a Deck card even when killing the final enemy");
     }
 
     private static int CountSubstringOccurrences(string text, string value)

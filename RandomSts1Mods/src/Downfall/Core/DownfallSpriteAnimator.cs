@@ -1,14 +1,17 @@
 using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Combat;
+using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Hooks;
+using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.Rooms;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Settings;
+using Packmaster.Character;
 
 namespace Downfall.Core;
 
@@ -118,6 +121,8 @@ public sealed partial class DownfallSpriteAnimator : Node
 
     public bool IsActionRunning =>
         _actionTween is not null && GodotObject.IsInstanceValid(_actionTween) && _actionTween.IsRunning();
+
+    public bool IsDead => _isDead;
 
     public void PlayTrigger(string trigger)
     {
@@ -372,21 +377,34 @@ public sealed partial class DownfallSpriteAnimator : Node
         tween.TweenProperty(sprite, "modulate", Colors.White, 0.18 * speed);
     }
 
-    private void PlayDeath()
+    public void PlayDeath(bool immediate = false)
     {
-        if (_sprite is null || !GodotObject.IsInstanceValid(_sprite) || !_sprite.IsInsideTree())
+        if (_sprite is null || !GodotObject.IsInstanceValid(_sprite))
             return;
 
         _isDead = true;
+        var deadPos = _basePosition + new Vector2(-22f, 42f);
+        var deadModulate = new Color(0.45f, 0.45f, 0.45f, 0.78f);
+        const float deadRotation = -1.25f;
+
+        if (immediate || !_sprite.IsInsideTree() || NonInteractiveMode.IsActive)
+        {
+            KillActionTween();
+            _sprite.Rotation = deadRotation;
+            _sprite.Position = deadPos;
+            _sprite.Modulate = deadModulate;
+            return;
+        }
+
         float speed = GetSpeedScale();
         var tween = BeginActionTween(_sprite);
 
         tween.SetParallel(true);
-        tween.TweenProperty(_sprite, "rotation", -0.34f, 0.35 * speed)
+        tween.TweenProperty(_sprite, "rotation", deadRotation, 0.45 * speed)
             .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
-        tween.TweenProperty(_sprite, "position", _basePosition + new Vector2(-14f, 28f), 0.35 * speed)
+        tween.TweenProperty(_sprite, "position", deadPos, 0.45 * speed)
             .SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.Out);
-        tween.TweenProperty(_sprite, "modulate", new Color(0.55f, 0.55f, 0.55f, 0.72f), 0.35 * speed);
+        tween.TweenProperty(_sprite, "modulate", deadModulate, 0.45 * speed);
     }
 
     private void RestoreIdle()
@@ -435,18 +453,41 @@ public sealed partial class DownfallSpriteAnimator : Node
         SaveManager.Instance?.PrefsSave.FastMode == FastModeType.Fast ? 0.65f : 1.0f;
 }
 
+internal static class DownfallSpriteAnimatorHelper
+{
+    public static bool TryGetIdleStyle(CharacterModel? character, out DownfallIdleStyle idleStyle)
+    {
+        if (character is DownfallCharacter downfall)
+        {
+            idleStyle = downfall.IdleStyle;
+            return true;
+        }
+        if (character is ThePackmaster)
+        {
+            idleStyle = DownfallIdleStyle.Grounded;
+            return true;
+        }
+        idleStyle = DownfallIdleStyle.Grounded;
+        return false;
+    }
+}
+
 [HarmonyPatch(typeof(NCreature), nameof(NCreature._Ready))]
 internal static class DownfallCreatureAnimatorAttachPatch
 {
     [HarmonyPostfix]
     private static void Postfix(NCreature __instance)
     {
-        if (__instance.Entity?.Player?.Character is not DownfallCharacter character)
+        if (!DownfallSpriteAnimatorHelper.TryGetIdleStyle(__instance.Entity?.Player?.Character, out var idleStyle))
             return;
 
         if (__instance.Visuals?.Body is Sprite2D sprite)
         {
-            DownfallSpriteAnimator.Attach(sprite, character.IdleStyle);
+            var animator = DownfallSpriteAnimator.Attach(sprite, idleStyle);
+            if (__instance.Entity?.IsDead == true)
+            {
+                animator?.PlayDeath(immediate: true);
+            }
         }
     }
 }
@@ -457,12 +498,14 @@ internal static class DownfallCreatureSetAnimTriggerPatch
     [HarmonyPostfix]
     private static void Postfix(NCreature __instance, string trigger)
     {
-        if (__instance.Entity?.Player?.Character is not DownfallCharacter)
+        if (!DownfallSpriteAnimatorHelper.TryGetIdleStyle(__instance.Entity?.Player?.Character, out var idleStyle))
             return;
 
         if (__instance.Visuals?.Body is Sprite2D sprite)
         {
-            sprite.GetNodeOrNull<DownfallSpriteAnimator>(DownfallSpriteAnimator.AnimatorNodeName)?.PlayTrigger(trigger);
+            var animator = sprite.GetNodeOrNull<DownfallSpriteAnimator>(DownfallSpriteAnimator.AnimatorNodeName)
+                ?? DownfallSpriteAnimator.Attach(sprite, idleStyle);
+            animator?.PlayTrigger(trigger);
         }
     }
 }
@@ -471,15 +514,25 @@ internal static class DownfallCreatureSetAnimTriggerPatch
 internal static class DownfallCreatureDeathAnimPatch
 {
     [HarmonyPostfix]
-    private static void Postfix(NCreature __instance)
+    private static void Postfix(NCreature __instance, ref float __result)
     {
-        if (__instance.Entity?.Player?.Character is not DownfallCharacter)
+        if (!DownfallSpriteAnimatorHelper.TryGetIdleStyle(__instance.Entity?.Player?.Character, out var idleStyle))
             return;
+
+        if (__instance.Entity?.Player is { } player && !NonInteractiveMode.IsActive)
+        {
+            SfxCmd.PlayDeath(player);
+            __instance.Visuals?.RemoveFormVfx();
+        }
 
         if (__instance.Visuals?.Body is Sprite2D sprite)
         {
-            sprite.GetNodeOrNull<DownfallSpriteAnimator>(DownfallSpriteAnimator.AnimatorNodeName)?.PlayTrigger("Dead");
+            var animator = sprite.GetNodeOrNull<DownfallSpriteAnimator>(DownfallSpriteAnimator.AnimatorNodeName)
+                ?? DownfallSpriteAnimator.Attach(sprite, idleStyle);
+            animator?.PlayTrigger("Dead");
         }
+
+        __result = Math.Max(__result, 0.55f);
     }
 }
 
@@ -489,7 +542,7 @@ internal static class DownfallCreatureReviveAnimPatch
     [HarmonyPostfix]
     private static void Postfix(NCreature __instance)
     {
-        if (__instance.Entity?.Player?.Character is not DownfallCharacter)
+        if (!DownfallSpriteAnimatorHelper.TryGetIdleStyle(__instance.Entity?.Player?.Character, out _))
             return;
 
         if (__instance.Visuals?.Body is Sprite2D sprite)
@@ -512,9 +565,9 @@ internal static class DownfallSkillCastAnimPatch
         if (card.Type is not (CardType.Skill or CardType.Power))
             return;
 
-        if (card.Owner?.Character is not DownfallCharacter)
+        if (!DownfallSpriteAnimatorHelper.TryGetIdleStyle(card.Owner?.Character, out _))
             return;
 
-        DownfallSpriteAnimator.ForCreature(card.Owner.Creature)?.PlayCast(onlyIfIdle: true);
+        DownfallSpriteAnimator.ForCreature(card.Owner!.Creature)?.PlayCast(onlyIfIdle: true);
     }
 }

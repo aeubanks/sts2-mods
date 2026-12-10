@@ -156,7 +156,8 @@ public sealed class Mimicry : PackmasterCard
 
         var activePackIds = PackRunState.GetActivePackIds(Owner);
         var candidates = ModelDb.CardPool<PackmasterCardPool>().AllCards
-            .Where(c => c.Rarity == CardRarity.Common
+            .Where(c => c.CanBeGeneratedInCombat
+                && c.Rarity == CardRarity.Common
                 && PackRegistry.GetForCard(c) is { Id: not PackDefinitions.CreativityId } pack
                 && (activePackIds is null || activePackIds.Count == 0 || activePackIds.Contains(pack.Id)))
             .ToList();
@@ -164,7 +165,8 @@ public sealed class Mimicry : PackmasterCard
         if (candidates.Count == 0)
         {
             candidates = ModelDb.CardPool<PackmasterCardPool>().AllCards
-                .Where(c => c.Rarity == CardRarity.Common
+                .Where(c => c.CanBeGeneratedInCombat
+                    && c.Rarity == CardRarity.Common
                     && PackRegistry.GetForCard(c) is { Id: not PackDefinitions.CreativityId })
                 .ToList();
         }
@@ -227,7 +229,8 @@ public sealed class PaintBrush : PackmasterCard
 
         var rng = Owner.RunState.Rng.CombatCardGeneration;
         var allPool = ModelDb.CardPool<PackmasterCardPool>().AllCards
-            .Where(c => c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare
+            .Where(c => c.CanBeGeneratedInCombat
+                && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare
                 && c.Type is CardType.Attack or CardType.Skill or CardType.Power)
             .ToList();
 

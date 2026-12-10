@@ -274,7 +274,9 @@ public sealed class MoreExplosions()
         await CardPileCmd.Draw(choiceContext, count, Owner);
 
         var powerPool = ModelDb.CardPool<PackmasterCardPool>().AllCards
-            .Where(c => c.CanBeGeneratedInCombat && c.Type == CardType.Power)
+            .Where(c => c.CanBeGeneratedInCombat
+                && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare
+                && c.Type == CardType.Power)
             .ToList();
         if (powerPool.Count == 0)
             return;

@@ -5,6 +5,7 @@ using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Character;
@@ -122,6 +123,7 @@ public sealed class PowderKegOrb : WeaponOrb
 public sealed class ReapersScytheOrb : WeaponOrb
 {
     public override Color DarkenedColor => new(0.5f, 0.1f, 0.15f);
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ReapersMarkPower>()];
 
     public override async Task OnWeaponAttackHitAsync(PlayerChoiceContext choiceContext, Creature target, DamageResult result)
     {
@@ -166,7 +168,8 @@ public sealed class SwordOfChaosOrb : WeaponOrb
     public override async Task OnWeaponUsedAsync(PlayerChoiceContext choiceContext)
     {
         var pool = ModelDb.CardPool<PackmasterCardPool>().AllCards
-            .Where(c => c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare)
+            .Where(c => c.CanBeGeneratedInCombat
+                && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare)
             .ToList();
         if (pool.Count > 0)
         {

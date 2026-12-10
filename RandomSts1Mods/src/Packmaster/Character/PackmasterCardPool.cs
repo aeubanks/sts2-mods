@@ -39,7 +39,7 @@ public class PackmasterCardPool : CustomCardPoolModel
         return baseFiltered.Where(card =>
             PackRegistry.GetForCard(card) is { } pack
                 ? activePacks.Contains(pack.Id)
-                : card.Rarity is not (CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare)
+                : card.Rarity == CardRarity.Basic
         ).ToList();
     }
 

@@ -10,6 +10,7 @@ using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Cards.Creativity;
+using Packmaster.Packs;
 using Packmaster.Powers;
 
 namespace Packmaster.Cards.Watcher;
@@ -228,26 +229,27 @@ public sealed class PmDeceiveReality : PackmasterCard
 public sealed class PmLessonLearned : PackmasterCard
 {
     public PmLessonLearned() : base(2, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy) { }
+    public override bool CanBeGeneratedInCombat => false;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> CanonicalVars => [new DamageVar(10m, ValueProp.Move)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        bool wasAlive = cardPlay.Target.IsAlive;
-        await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
+        bool shouldTriggerFatal = cardPlay.Target.Powers.All(p => p.ShouldOwnerDeathTriggerFatal());
+        var attack = await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
             .FromCard(this, cardPlay)
             .Targeting(cardPlay.Target)
             .WithHitFx("vfx/vfx_attack_blunt")
             .Execute(choiceContext);
 
-        if (wasAlive && !cardPlay.Target.IsAlive)
+        if (shouldTriggerFatal && attack.Results.SelectMany(r => r).Any(r => r.WasTargetKilled))
         {
             var upgradable = Owner.Deck.Cards.Where(c => c.IsUpgradable).ToList();
             if (upgradable.Count > 0)
             {
                 var pick = upgradable[Owner.RunState.Rng.CombatCardSelection.NextInt(upgradable.Count)];
-                CardCmd.Upgrade(pick);
+                PackHelper.UpgradeDeckCardOnFatal(pick);
             }
         }
     }

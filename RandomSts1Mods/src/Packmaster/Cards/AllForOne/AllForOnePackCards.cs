@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Localization.DynamicVars;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
+using Packmaster.Packs;
 using VanillaCards = MegaCrit.Sts2.Core.Models.Cards;
 
 namespace Packmaster.Cards.AllForOne;
@@ -178,7 +179,7 @@ public sealed class PmScrape : PackmasterCard
             .Execute(choiceContext);
 
         var drawn = (await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner)).ToList();
-        var toDiscard = drawn.Where(c => c.EnergyCost.GetResolved() != 0 || c.EnergyCost.CostsX).ToList();
+        var toDiscard = drawn.Where(c => !PackHelper.IsZeroCostPlayableCard(c)).ToList();
         if (toDiscard.Count > 0)
         {
             await CardCmd.Discard(choiceContext, toDiscard);
@@ -257,7 +258,7 @@ public sealed class PmAllForOne : PackmasterCard
             return;
 
         var zeroCost = pcs.DiscardPile.Cards
-            .Where(c => !c.EnergyCost.CostsX && c.EnergyCost.GetResolved() == 0)
+            .Where(PackHelper.IsZeroCostPlayableCard)
             .ToList();
         foreach (var c in zeroCost)
         {

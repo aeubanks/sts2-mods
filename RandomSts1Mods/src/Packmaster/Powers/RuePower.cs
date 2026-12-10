@@ -10,9 +10,15 @@ namespace Packmaster.Powers;
 
 public sealed class RuePower : PackmasterPower
 {
-    private readonly HashSet<CardModel> _armedCards = new(ReferenceEqualityComparer.Instance);
+    private HashSet<CardModel> _armedCards = new(ReferenceEqualityComparer.Instance);
 
     protected override string IconKey => "rue_power";
+
+    protected override void DeepCloneFields()
+    {
+        base.DeepCloneFields();
+        _armedCards = new HashSet<CardModel>(ReferenceEqualityComparer.Instance);
+    }
 
     public override PowerType Type => PowerType.Debuff;
     public override PowerStackType StackType => PowerStackType.Counter;

@@ -4,6 +4,7 @@ using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Creatures;
 using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.HoverTips;
 using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.ValueProps;
@@ -32,6 +33,7 @@ public sealed class OblivionOrb : PackmasterOrb
     public override Color DarkenedColor => new(0.35f, 0.2f, 0.5f);
     public override decimal PassiveVal => ModifyOrbValue(2m);
     public override decimal EvokeVal => _accumulatedEvoke;
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<RuinPower>()];
 
     public override async Task AfterCardDiscarded(PlayerChoiceContext choiceContext, CardModel card)
     {
@@ -75,6 +77,11 @@ public sealed class FireSpiritOrb : PackmasterOrb
     public override Color DarkenedColor => new(0.6f, 0.25f, 0.1f);
     public override decimal PassiveVal => ModifyOrbValue(2m);
     public override decimal EvokeVal => 1m;
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+    [
+        HoverTipFactory.FromPower<IgnitePower>(),
+        HoverTipFactory.FromPower<FocusPower>()
+    ];
 
     public override async Task BeforeTurnEndOrbTrigger(PlayerChoiceContext choiceContext)
     {
@@ -105,6 +112,7 @@ public sealed class LeprechaunOrb : PackmasterOrb
     public override Color DarkenedColor => new(0.15f, 0.5f, 0.2f);
     public override decimal PassiveVal => ModifyOrbValue(3m);
     public override decimal EvokeVal => ModifyOrbValue(3m);
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<JinxPower>()];
 
     public override async Task AfterTurnStartOrbTrigger(PlayerChoiceContext choiceContext)
     {
@@ -207,6 +215,11 @@ public sealed class PorcupineOrb : PackmasterOrb
     public override Color DarkenedColor => new(0.5f, 0.35f, 0.2f);
     public override decimal PassiveVal => ModifyOrbValue(3m);
     public override decimal EvokeVal => ModifyOrbValue(1m);
+    protected override IEnumerable<IHoverTip> ExtraHoverTips =>
+    [
+        HoverTipFactory.FromCard<Quill>(),
+        HoverTipFactory.FromPower<ThornsPower>()
+    ];
 
     public override async Task AfterTurnStartOrbTrigger(PlayerChoiceContext choiceContext)
     {
@@ -314,6 +327,7 @@ public sealed class LightOrb : PackmasterOrb
     public override Color DarkenedColor => new(0.85f, 0.72f, 0.25f);
     public override decimal PassiveVal => ModifyOrbValue(1m);
     public override decimal EvokeVal => ModifyOrbValue(3m);
+    protected override IEnumerable<IHoverTip> ExtraHoverTips => [HoverTipFactory.FromPower<ConfessionPower>()];
 
     public override async Task BeforeTurnEndOrbTrigger(PlayerChoiceContext choiceContext)
     {

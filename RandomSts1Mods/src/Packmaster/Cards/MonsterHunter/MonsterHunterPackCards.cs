@@ -54,6 +54,7 @@ public sealed class CarvingKnife : PackmasterCard
 
     public CarvingKnife() : base(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy) { }
 
+    public override bool CanBeGeneratedInCombat => false;
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
     protected override IEnumerable<DynamicVar> CanonicalVars => [new DamageVar(6m, ValueProp.Move)];
 
@@ -73,15 +74,18 @@ public sealed class CarvingKnife : PackmasterCard
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
         var target = cardPlay.Target;
-        bool wasAlive = target.IsAlive;
+        bool shouldTriggerFatal = target.Powers.All(p => p.ShouldOwnerDeathTriggerFatal());
 
-        await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
+        var attack = await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
             .FromCard(this, cardPlay)
             .Targeting(target)
             .WithHitFx("vfx/vfx_attack_slash")
             .Execute(choiceContext);
 
-        if (wasAlive && !target.IsAlive && CombatState is not null && MonsterHunterHelper.IsEliteOrBossCombat(CombatState))
+        if (shouldTriggerFatal
+            && attack.Results.SelectMany(r => r).Any(r => r.WasTargetKilled)
+            && CombatState is not null
+            && MonsterHunterHelper.IsEliteOrBossCombat(CombatState))
         {
             var weapon = CreateWeaponForMonster(CombatState, Owner, target);
             var deckWeapon = Owner.RunState.CreateCard(weapon.CanonicalInstance, Owner);
@@ -577,9 +581,9 @@ public sealed class SlaverWhip : PackmasterCard
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
         _returnFree = false;
-        bool wasAlive = cardPlay.Target.IsAlive;
+        bool shouldTriggerFatal = cardPlay.Target.Powers.All(p => p.ShouldOwnerDeathTriggerFatal());
 
-        await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
+        var attack = await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
             .FromCard(this, cardPlay)
             .Targeting(cardPlay.Target)
             .WithHitFx("vfx/vfx_attack_slash")
@@ -591,7 +595,7 @@ public sealed class SlaverWhip : PackmasterCard
             await PowerCmd.Apply<WeakPower>(choiceContext, cardPlay.Target, amt, Owner.Creature, this);
             await PowerCmd.Apply<VulnerablePower>(choiceContext, cardPlay.Target, amt, Owner.Creature, this);
         }
-        else if (wasAlive)
+        else if (shouldTriggerFatal && attack.Results.SelectMany(r => r).Any(r => r.WasTargetKilled))
         {
             _returnFree = true;
         }
@@ -619,14 +623,14 @@ public sealed class GremlinLance : PackmasterCard
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        bool wasAlive = cardPlay.Target.IsAlive;
-        await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
+        bool shouldTriggerFatal = cardPlay.Target.Powers.All(p => p.ShouldOwnerDeathTriggerFatal());
+        var attack = await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
             .FromCard(this, cardPlay)
             .Targeting(cardPlay.Target)
             .WithHitFx("vfx/vfx_attack_slash")
             .Execute(choiceContext);
 
-        if (wasAlive && !cardPlay.Target.IsAlive)
+        if (shouldTriggerFatal && attack.Results.SelectMany(r => r).Any(r => r.WasTargetKilled))
         {
             await PlayerCmd.GainEnergy(DynamicVars.Energy.IntValue, Owner);
             await CardPileCmd.Draw(choiceContext, 1m, Owner);
@@ -778,14 +782,14 @@ public sealed class AwakenedRitualDagger : PackmasterCard
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         ArgumentNullException.ThrowIfNull(cardPlay.Target);
-        bool wasAlive = cardPlay.Target.IsAlive;
-        await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
+        bool shouldTriggerFatal = cardPlay.Target.Powers.All(p => p.ShouldOwnerDeathTriggerFatal());
+        var attack = await DamageCmd.Attack(DynamicVars.Damage.BaseValue)
             .FromCard(this, cardPlay)
             .Targeting(cardPlay.Target)
             .WithHitFx("vfx/vfx_attack_slash")
             .Execute(choiceContext);
 
-        if (wasAlive && !cardPlay.Target.IsAlive)
+        if (shouldTriggerFatal && attack.Results.SelectMany(r => r).Any(r => r.WasTargetKilled))
         {
             await CreatureCmd.Heal(Owner.Creature, Owner.Creature.MaxHp);
         }

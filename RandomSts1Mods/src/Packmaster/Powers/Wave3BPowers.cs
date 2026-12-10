@@ -80,11 +80,15 @@ public static class TransmuteHelper
             : CardRarity.Common;
 
         var candidates = ModelDb.CardPool<PackmasterCardPool>().AllCards
-            .Where(c => c.Rarity == targetRarity && c.Id != oldCard.Id)
+            .Where(c => c.CanBeGeneratedInCombat && c.Rarity == targetRarity && c.Id != oldCard.Id)
             .ToList();
 
         if (candidates.Count == 0)
-            candidates = ModelDb.CardPool<PackmasterCardPool>().AllCards.Where(c => c.Id != oldCard.Id).ToList();
+            candidates = ModelDb.CardPool<PackmasterCardPool>().AllCards
+                .Where(c => c.CanBeGeneratedInCombat
+                    && c.Rarity is CardRarity.Common or CardRarity.Uncommon or CardRarity.Rare
+                    && c.Id != oldCard.Id)
+                .ToList();
         if (candidates.Count == 0)
             return null;
 

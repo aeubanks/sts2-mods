@@ -438,7 +438,10 @@ public sealed class SkipNextTurnPower : PackmasterPower
     public override PowerType Type => PowerType.Debuff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
-    public override async Task AfterPlayerTurnStart(PlayerChoiceContext choiceContext, Player player)
+    // Runs strictly AFTER SetupPlayerTurn completes (including all AfterPlayerTurnStart hooks
+    // such as PneumaticsPower / Flow card selection), preventing multiplayer turn-end races
+    // when another player clicks End Turn while this player still has a start-of-turn choice open.
+    public override async Task AfterAutoPrePlayPhaseEnteredLate(PlayerChoiceContext choiceContext, Player player)
     {
         if (player.Creature != Owner || Amount <= 0 || CombatManager.Instance.IsOverOrEnding)
             return;

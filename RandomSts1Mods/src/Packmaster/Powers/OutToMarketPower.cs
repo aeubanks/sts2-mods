@@ -10,9 +10,15 @@ namespace Packmaster.Powers;
 
 public sealed class OutToMarketPower : PackmasterPower
 {
-    private readonly Dictionary<CardPlay, int> _armedDamage = new();
+    private Dictionary<CardPlay, int> _armedDamage = new();
 
     protected override string IconKey => "out_to_market_power";
+
+    protected override void DeepCloneFields()
+    {
+        base.DeepCloneFields();
+        _armedDamage = new Dictionary<CardPlay, int>();
+    }
 
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
