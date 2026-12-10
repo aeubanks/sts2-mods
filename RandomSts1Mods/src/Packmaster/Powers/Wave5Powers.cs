@@ -1,13 +1,3 @@
-using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Creatures;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Entities.Powers;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.ValueProps;
-
 namespace Packmaster.Powers;
 
 // ============================================================================
@@ -16,7 +6,6 @@ namespace Packmaster.Powers;
 
 public sealed class PmDoubleTapPower : PackmasterPower
 {
-    protected override string IconKey => "pm_double_tap_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -53,7 +42,6 @@ public sealed class PmDoubleTapPower : PackmasterPower
 
 public sealed class PmChokePower : PackmasterPower
 {
-    protected override string IconKey => "pm_choke_power";
     public override PowerType Type => PowerType.Debuff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -84,14 +72,12 @@ public sealed class PmChokePower : PackmasterPower
 
 public sealed class PmMarkPower : PackmasterPower
 {
-    protected override string IconKey => "pm_mark_power";
     public override PowerType Type => PowerType.Debuff;
     public override PowerStackType StackType => PowerStackType.Counter;
 }
 
 public sealed class PmFastingPower : PackmasterPower
 {
-    protected override string IconKey => "pm_fasting_power";
     public override PowerType Type => PowerType.Debuff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -111,7 +97,6 @@ public sealed class PmFastingPower : PackmasterPower
 
 public sealed class PmAfterImagePower : PackmasterPower
 {
-    protected override string IconKey => "pm_after_image_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -127,7 +112,6 @@ public sealed class PmAfterImagePower : PackmasterPower
 
 public sealed class PmCorpseExplosionPower : PackmasterPower
 {
-    protected override string IconKey => "pm_corpse_explosion_power";
     public override PowerType Type => PowerType.Debuff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -160,7 +144,6 @@ public sealed class PmCorpseExplosionPower : PackmasterPower
 
 public sealed class ToxicDipPower : PackmasterPower
 {
-    protected override string IconKey => "toxic_dip_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -188,7 +171,6 @@ public sealed class ToxicDipPower : PackmasterPower
 
 public sealed class PmEvolvePower : PackmasterPower
 {
-    protected override string IconKey => "pm_evolve_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -204,7 +186,6 @@ public sealed class PmEvolvePower : PackmasterPower
 
 public sealed class PmFireBreathingPower : PackmasterPower
 {
-    protected override string IconKey => "pm_fire_breathing_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 

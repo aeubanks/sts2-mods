@@ -1,17 +1,8 @@
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Entities.Relics;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Rooms;
-
 namespace Packmaster.Relics;
 
 public sealed class BagOfHolding : PackmasterRelic
 {
     private int _turnsRemaining;
-
-    protected override string IconKey => "bag_of_holding";
 
     public override RelicRarity Rarity => RelicRarity.Starter;
     public override bool ShowCounter => _turnsRemaining > 0;

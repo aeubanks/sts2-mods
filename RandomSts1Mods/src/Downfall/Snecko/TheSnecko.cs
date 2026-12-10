@@ -3,7 +3,6 @@ using Downfall.Snecko.Cards;
 using Downfall.Snecko.Relics;
 using Godot;
 using MegaCrit.Sts2.Core.Entities.Characters;
-using MegaCrit.Sts2.Core.Models;
 
 namespace Downfall.Snecko;
 

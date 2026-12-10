@@ -1,14 +1,5 @@
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Orbs;
-using MegaCrit.Sts2.Core.Models.Powers;
-using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Core;
 using Packmaster.Powers;
 
@@ -17,8 +8,6 @@ namespace Packmaster.Cards.Utility;
 public sealed class Excitement()
     : PackmasterCard(0, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override string PortraitKey => "excitement";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -65,8 +54,6 @@ public sealed class Excitement()
 public sealed class LayeredDefenses()
     : PackmasterCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override string PortraitKey => "layered_defenses";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new BlockVar(4m, ValueProp.Move)
@@ -98,8 +85,6 @@ public sealed class LayeredDefenses()
 public sealed class PreemptiveStrike()
     : PackmasterCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "preemptive_strike";
-
     protected override HashSet<CardTag> CanonicalTags => [CardTag.Strike];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -128,8 +113,6 @@ public sealed class PreemptiveStrike()
 public sealed class Enrage()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "enrage";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new IntVar("Discard", 2m),
@@ -167,8 +150,6 @@ public sealed class Enrage()
 public sealed class LesserHex()
     : PackmasterCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "lesser_hex";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -212,8 +193,6 @@ public sealed class LesserHex()
 public sealed class GreaterHex()
     : PackmasterCard(2, CardType.Skill, CardRarity.Token, TargetType.AnyEnemy, showInCardLibrary: false), IColorlessCard
 {
-    protected override string PortraitKey => "greater_hex";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -246,8 +225,6 @@ public sealed class GreaterHex()
 public sealed class PlasmaShield()
     : PackmasterCard(2, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "plasma_shield";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new PowerVar<PlasmaShieldPower>(2m),
@@ -284,8 +261,6 @@ public sealed class PlasmaShield()
 public sealed class Replenish()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "replenish";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -318,8 +293,6 @@ public sealed class Replenish()
 public sealed class Whispers()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "whispers";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new CardsVar(3)
@@ -349,8 +322,6 @@ public sealed class Whispers()
 public sealed class Conjuration()
     : PackmasterCard(2, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "conjuration";
-
     protected override bool IsPlayable =>
         base.IsPlayable && Owner?.PlayerCombatState?.DrawPile.IsEmpty == false;
 
@@ -389,8 +360,6 @@ public sealed class Conjuration()
 public sealed class RareStrike()
     : PackmasterCard(1, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "rare_strike";
-
     protected override HashSet<CardTag> CanonicalTags => [CardTag.Strike];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>

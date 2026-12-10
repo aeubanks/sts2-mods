@@ -1,5 +1,3 @@
-using MegaCrit.Sts2.Core.Localization;
-
 namespace Packmaster.Packs;
 
 public sealed record PackDefinition(

@@ -1,12 +1,7 @@
-using MegaCrit.Sts2.Core.Entities.Relics;
-using MegaCrit.Sts2.Core.Localization;
-
 namespace Packmaster.Relics;
 
 public sealed class PmCollection : PackmasterRelic
 {
-    protected override string IconKey => "pm_collection";
-
     public override RelicRarity Rarity => RelicRarity.Shop;
     public override bool HasUponPickupEffect => true;
 

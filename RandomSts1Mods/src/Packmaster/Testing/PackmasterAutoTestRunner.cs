@@ -1,22 +1,10 @@
 using System.Text.Json;
 using Godot;
 using MegaCrit.Sts2.Core.AutoSlay.Helpers;
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.CardRewardAlternatives;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.Factories;
 using MegaCrit.Sts2.Core.GameActions;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Helpers;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Map;
-using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Multiplayer.Serialization;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Combat;
@@ -24,13 +12,10 @@ using MegaCrit.Sts2.Core.Nodes.Events;
 using MegaCrit.Sts2.Core.Nodes.RestSite;
 using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
 using MegaCrit.Sts2.Core.Random;
-using MegaCrit.Sts2.Core.Rooms;
-using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Settings;
 using MegaCrit.Sts2.Core.TestSupport;
 using MegaCrit.Sts2.Core.Unlocks;
-using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Cards;
 using Packmaster.Cards.Batter;
 using Packmaster.Cards.BitingCold;
@@ -56,217 +41,68 @@ namespace Packmaster.Testing;
 
 internal static partial class PackmasterAutoTestRunner
 {
-    private static int _unhandledErrors;
-    private static ICardSelector _activeCardSelector = new AutoSlayCardSelector(new Rng(1));
-
-    private sealed class DelegatingCardSelector : ICardSelector
+    private static ICardSelector _activeCardSelector
     {
-        public Task<IEnumerable<CardModel>> GetSelectedCards(IEnumerable<CardModel> options, int minSelect, int maxSelect) =>
-            _activeCardSelector.GetSelectedCards(options, minSelect, maxSelect);
-
-        public CardRewardSelection GetSelectedCardReward(
-            IReadOnlyList<CardCreationResult> options,
-            IReadOnlyList<CardRewardAlternative> alternatives) =>
-            _activeCardSelector.GetSelectedCardReward(options, alternatives);
+        get => AutoTestHarness.ActiveCardSelector;
+        set => AutoTestHarness.ActiveCardSelector = value;
     }
 
     static partial void RegisterAdditionalPackTests(List<(string Name, Func<Task> Run)> tests);
 
-    public static void Start()
+    public static void Start() => _ = RunAllAsync();
+
+    private static void Log(string msg) => AutoTestHarness.Log(msg);
+
+    private static Task RunAllAsync() =>
+        AutoTestHarness.RunSuiteAsync(
+            "PACKMASTER_AUTOTEST_FILTER",
+            "PACKMASTER_AUTOTEST_SHARD",
+            GetAllTests(),
+            CleanupRun,
+            perTestTimeoutSeconds: 30);
+
+    internal static IReadOnlyList<(string Name, Func<Task> Run)> GetAllTests()
     {
-        _ = RunAllAsync();
+        List<(string Name, Func<Task> Run)> tests =
+        [
+            ("ModelDbAssetsAndLocIntegrity", TestModelDbAssetsAndLocIntegrity),
+            ("CharacterVisualsRuntime", TestCharacterVisualsRuntime),
+            ("PackSystemAndCardPoolFiltering", TestPackSystemAndCardPoolFiltering),
+            ("PackRunStateSaveLoadPersistence", TestPackRunStateSaveLoadPersistence),
+            ("NeowInteractivePackDraft", TestNeowInteractivePackDraft),
+            ("MultiplayerPerPlayerPacksAndTopBarUi", TestMultiplayerPerPlayerPacksAndTopBarUi),
+            ("CorePackmasterRelics", TestCorePackmasterRelics),
+            ("CorePackmasterPotions", TestCorePackmasterPotions),
+            ("StartRunAndPlayStarterCombat", TestStartRunAndPlayStarterCombat),
+            ("CoreSetCardsInCombat", TestCoreSetCardsInCombat),
+            ("QuietPackInCombat", TestQuietPackInCombat),
+            ("BitingColdPackInCombat", TestBitingColdPackInCombat),
+            ("WarlockPackInCombat", TestWarlockPackInCombat),
+            ("EvenOddPackInCombat", TestEvenOddPackInCombat),
+            ("HighEnergyPackInCombat", TestHighEnergyPackInCombat),
+            ("BatterPackInCombat", TestBatterPackInCombat),
+            ("EnergyAndEchoPackInCombat", TestEnergyAndEchoPackInCombat),
+            ("ShamanPackInCombat", TestShamanPackInCombat),
+            ("WardenPackInCombat", TestWardenPackInCombat),
+            ("FarmerPackInCombat", TestFarmerPackInCombat),
+            ("HermitPackInCombat", TestHermitPackInCombat),
+            ("DistortionPackInCombat", TestDistortionPackInCombat),
+        ];
+        RegisterAdditionalPackTests(tests);
+        return tests;
     }
 
-    private static void Log(string msg)
+    internal static void CleanupRun()
     {
-        Console.WriteLine($"[AUTOTEST] {msg}");
-        Console.Out.Flush();
-    }
-
-    private static async Task RunAllAsync()
-    {
-        int passed = 0;
-        int failed = 0;
-        int exitCode = 1;
-
-        void OnUnobserved(object? _, UnobservedTaskExceptionEventArgs e)
-        {
-            Interlocked.Increment(ref _unhandledErrors);
-            Log($"UNOBSERVED EXCEPTION: {e.Exception}");
-            e.SetObserved();
-        }
-
-        void OnUnhandled(object _, UnhandledExceptionEventArgs e)
-        {
-            Interlocked.Increment(ref _unhandledErrors);
-            Log($"UNHANDLED EXCEPTION: {e.ExceptionObject}");
-        }
-
-        TaskScheduler.UnobservedTaskException += OnUnobserved;
-        AppDomain.CurrentDomain.UnhandledException += OnUnhandled;
-
-        try
-        {
-            Log("Waiting for NGame.GameStartupComplete...");
-            await NGame.Instance!.GameStartupComplete.WaitAsync(TimeSpan.FromSeconds(45));
-
-            NonInteractiveMode.AutoSlayerCheck = () => true;
-            SaveManager.Instance.PrefsSave.FastMode = FastModeType.Instant;
-
-            var filter = System.Environment.GetEnvironmentVariable("PACKMASTER_AUTOTEST_FILTER");
-            var shardSpec = System.Environment.GetEnvironmentVariable("PACKMASTER_AUTOTEST_SHARD");
-            int shardIndex = 0;
-            int shardCount = 1;
-            if (!string.IsNullOrWhiteSpace(shardSpec))
-            {
-                var parts = shardSpec.Split('/');
-                if (parts.Length == 2
-                    && int.TryParse(parts[0], out int idx)
-                    && int.TryParse(parts[1], out int cnt)
-                    && cnt > 0 && idx >= 0 && idx < cnt)
-                {
-                    shardIndex = idx;
-                    shardCount = cnt;
-                }
-            }
-
-            List<(string Name, Func<Task> Run)> tests =
-            [
-                ("ModelDbAssetsAndLocIntegrity", TestModelDbAssetsAndLocIntegrity),
-                ("CharacterVisualsRuntime", TestCharacterVisualsRuntime),
-                ("PackSystemAndCardPoolFiltering", TestPackSystemAndCardPoolFiltering),
-                ("PackRunStateSaveLoadPersistence", TestPackRunStateSaveLoadPersistence),
-                ("NeowInteractivePackDraft", TestNeowInteractivePackDraft),
-                ("MultiplayerPerPlayerPacksAndTopBarUi", TestMultiplayerPerPlayerPacksAndTopBarUi),
-                ("CorePackmasterRelics", TestCorePackmasterRelics),
-                ("CorePackmasterPotions", TestCorePackmasterPotions),
-                ("StartRunAndPlayStarterCombat", TestStartRunAndPlayStarterCombat),
-                ("CoreSetCardsInCombat", TestCoreSetCardsInCombat),
-                ("QuietPackInCombat", TestQuietPackInCombat),
-                ("BitingColdPackInCombat", TestBitingColdPackInCombat),
-                ("WarlockPackInCombat", TestWarlockPackInCombat),
-                ("EvenOddPackInCombat", TestEvenOddPackInCombat),
-                ("HighEnergyPackInCombat", TestHighEnergyPackInCombat),
-                ("BatterPackInCombat", TestBatterPackInCombat),
-                ("EnergyAndEchoPackInCombat", TestEnergyAndEchoPackInCombat),
-                ("ShamanPackInCombat", TestShamanPackInCombat),
-                ("WardenPackInCombat", TestWardenPackInCombat),
-                ("FarmerPackInCombat", TestFarmerPackInCombat),
-                ("HermitPackInCombat", TestHermitPackInCombat),
-                ("DistortionPackInCombat", TestDistortionPackInCombat),
-            ];
-            RegisterAdditionalPackTests(tests);
-
-            int matchedIndex = 0;
-            foreach (var (name, run) in tests)
-            {
-                if (!string.IsNullOrEmpty(filter) && !name.Contains(filter, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                int thisIndex = matchedIndex++;
-                if (shardCount > 1 && thisIndex % shardCount != shardIndex)
-                    continue;
-
-                var errorsBefore = Volatile.Read(ref _unhandledErrors);
-                try
-                {
-                    _activeCardSelector = new AutoSlayCardSelector(new Rng(1));
-                    using var selectorScope = CardSelectorStack.SetTestSelector(new DelegatingCardSelector());
-                    Log($"RUN  {name}");
-                    await run().WaitAsync(TimeSpan.FromSeconds(30));
-                    AutoTestAssert.Equal(errorsBefore, Volatile.Read(ref _unhandledErrors), $"{name} triggered unhandled background exceptions");
-                    passed++;
-                    Log($"PASS {name}");
-                }
-                catch (Exception ex)
-                {
-                    failed++;
-                    Log($"FAIL {name}: {ex}");
-                }
-                finally
-                {
-                    CleanupRun();
-                }
-            }
-
-            var totalUnhandled = Volatile.Read(ref _unhandledErrors);
-            if (failed == 0 && totalUnhandled == 0 && passed > 0)
-            {
-                exitCode = 0;
-                Log($"SUMMARY: ALL PASSED ({passed}/{passed})");
-            }
-            else
-            {
-                exitCode = 1;
-                Log($"SUMMARY: FAILED (passed={passed}, failed={failed}, unhandled={totalUnhandled})");
-            }
-        }
-        catch (Exception ex)
-        {
-            Log($"FATAL RUNNER ERROR: {ex}");
-            exitCode = 1;
-        }
-        finally
-        {
-            TaskScheduler.UnobservedTaskException -= OnUnobserved;
-            AppDomain.CurrentDomain.UnhandledException -= OnUnhandled;
-            Console.Out.Flush();
-            NGame.Instance?.GetTree()?.Quit(exitCode);
-        }
-    }
-
-    private static void CleanupRun()
-    {
-        if (RunManager.Instance.IsInProgress)
-        {
-            RunManager.Instance.CleanUp(graceful: false);
-        }
+        AutoTestHarness.CleanupRun();
         PackRunState.Reset();
     }
 
-    private static async Task<(Player Player, RunState RunState, CombatState CombatState)> StartCombatAsync(string seed)
-    {
-        var player = Player.CreateForNewRun<ThePackmaster>(new UnlockState(SaveManager.Instance.Progress), 1uL);
-        var runState = await NGame.Instance!.StartNewSingleplayerRun(
-            player,
-            shouldSave: false,
-            ActModel.GetDefaultList(),
-            Array.Empty<ModifierModel>(),
-            seed,
-            GameMode.Standard,
-            isCustomGame: false);
+    private static Task<(Player Player, RunState RunState, CombatState CombatState)> StartCombatAsync(string seed) =>
+        AutoTestHarness.StartCombatAsync<ThePackmaster>(seed);
 
-        await RunManager.Instance.EnterRoomDebug(RoomType.Monster, MapPointType.Monster, showTransition: false);
-        await WaitUntilAsync(() =>
-            CombatManager.Instance.IsInProgress
-            && !CombatManager.Instance.PlayerActionsDisabled
-            && player.PlayerCombatState is not null
-            && !RunManager.Instance.ActionExecutor.IsRunning);
-
-        var combatState = AutoTestAssert.NotNull(player.Creature.CombatState as CombatState, "CombatState after entering monster room");
-        return (player, runState, combatState);
-    }
-
-    private static async Task EndTurnAndWaitForRoundAsync(Player player, int targetRound)
-    {
-        var roundStarted = new TaskCompletionSource();
-        void OnTurnStarted(CombatState state)
-        {
-            if (state.RoundNumber == targetRound && state.CurrentSide == CombatSide.Player)
-                roundStarted.TrySetResult();
-        }
-        CombatManager.Instance.TurnStarted += OnTurnStarted;
-        try
-        {
-            RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(
-                new EndPlayerTurnAction(player, player.PlayerCombatState!.TurnNumber));
-            await roundStarted.Task.WaitAsync(TimeSpan.FromSeconds(15));
-            await WaitUntilAsync(() => !CombatManager.Instance.PlayerActionsDisabled && !RunManager.Instance.ActionExecutor.IsRunning);
-        }
-        finally
-        {
-            CombatManager.Instance.TurnStarted -= OnTurnStarted;
-        }
-    }
+    private static Task EndTurnAndWaitForRoundAsync(Player player, int targetRound) =>
+        AutoTestHarness.EndTurnAndWaitForRoundAsync(player, targetRound);
 
     private static Task TestModelDbAssetsAndLocIntegrity()
     {
@@ -4177,14 +4013,6 @@ internal static partial class PackmasterAutoTestRunner
             "Ethereal Dazed x2 + DeteriorationPower exhaust triggered Distortion 3 times on Turn 2 end");
     }
 
-    private static async Task WaitUntilAsync(Func<bool> predicate, int timeoutMs = 15000)
-    {
-        var deadline = System.Environment.TickCount64 + timeoutMs;
-        while (!predicate())
-        {
-            if (System.Environment.TickCount64 > deadline)
-                throw new TimeoutException($"Condition not met within {timeoutMs}ms.");
-            await Task.Delay(50);
-        }
-    }
+    private static Task WaitUntilAsync(Func<bool> predicate, int timeoutMs = 15000) =>
+        AutoTestHarness.WaitUntilAsync(predicate, timeoutMs);
 }

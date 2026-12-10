@@ -1,6 +1,4 @@
 using HarmonyLib;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Models;
 using VoidCard = MegaCrit.Sts2.Core.Models.Cards.Void;
 
 namespace Downfall.Awakened;

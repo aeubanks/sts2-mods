@@ -1,16 +1,4 @@
 using System.Text;
-using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Relics;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models.Powers;
-using MegaCrit.Sts2.Core.Rooms;
-using MegaCrit.Sts2.Core.Runs;
-using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Packs;
 
 namespace Packmaster.Relics;
@@ -23,8 +11,6 @@ public sealed class GemOfUnity : PackmasterRelic
     private List<string> _packsPlayedOrder = [];
     private bool _triggered;
     private int _targetCount;
-
-    protected override string IconKey => "gem_of_unity";
 
     public override RelicRarity Rarity => RelicRarity.Uncommon;
     public override bool ShowCounter => !_triggered && _targetCount > 0;

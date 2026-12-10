@@ -1,13 +1,3 @@
-using BaseLib.Abstracts;
-using BaseLib.Utils;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Creatures;
-using MegaCrit.Sts2.Core.Entities.Potions;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.PotionPools;
 using Packmaster.Cards.Claw;
 using Packmaster.Character;
@@ -18,7 +8,7 @@ namespace Packmaster.Potions;
 [Pool(typeof(TokenPotionPool))]
 public abstract class PackmasterTokenPotion : CustomPotionModel
 {
-    protected abstract string IconKey { get; }
+    protected virtual string IconKey => StringHelper.Slugify(GetType().Name).ToLowerInvariant();
 
     public override PotionRarity Rarity => PotionRarity.Token;
     public override PotionUsage Usage => PotionUsage.CombatOnly;
@@ -30,8 +20,6 @@ public abstract class PackmasterTokenPotion : CustomPotionModel
 
 public sealed class AttackPotionButClaw : PackmasterTokenPotion
 {
-    protected override string IconKey => "attack_potion_but_claw";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new CardsVar(1)
@@ -95,8 +83,6 @@ public sealed class AttackPotionButClaw : PackmasterTokenPotion
 
 public sealed class ClawPowerPotion : PackmasterTokenPotion
 {
-    protected override string IconKey => "claw_power_potion";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new IntVar("Sharpen", 2m)
@@ -124,8 +110,6 @@ public sealed class ClawPowerPotion : PackmasterTokenPotion
 
 public sealed class DrawClawsPotion : PackmasterTokenPotion
 {
-    protected override string IconKey => "draw_claws_potion";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new CardsVar(3)
@@ -146,8 +130,6 @@ public sealed class DrawClawsPotion : PackmasterTokenPotion
 
 public sealed class GenerateClawsPotion : PackmasterTokenPotion
 {
-    protected override string IconKey => "generate_claws_potion";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new CardsVar(3)

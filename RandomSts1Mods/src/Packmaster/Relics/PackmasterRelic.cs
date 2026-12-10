@@ -1,5 +1,3 @@
-using BaseLib.Abstracts;
-using BaseLib.Utils;
 using Packmaster.Character;
 
 namespace Packmaster.Relics;
@@ -7,7 +5,7 @@ namespace Packmaster.Relics;
 [Pool(typeof(PackmasterRelicPool))]
 public abstract class PackmasterRelic : CustomRelicModel
 {
-    protected abstract string IconKey { get; }
+    protected virtual string IconKey => StringHelper.Slugify(GetType().Name).ToLowerInvariant();
 
     public override string PackedIconPath => $"res://Packmaster/images/relics/{IconKey}.png";
     protected override string PackedIconOutlinePath => $"res://Packmaster/images/relics/{IconKey}_outline.png";

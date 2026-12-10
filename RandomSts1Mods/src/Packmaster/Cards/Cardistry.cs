@@ -1,17 +1,8 @@
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models.Powers;
-using MegaCrit.Sts2.Core.ValueProps;
-
 namespace Packmaster.Cards;
 
 public sealed class Cardistry()
     : PackmasterCard(0, CardType.Skill, CardRarity.Basic, TargetType.Self)
 {
-    protected override string PortraitKey => "cardistry";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new BlockVar(2m, ValueProp.Move)

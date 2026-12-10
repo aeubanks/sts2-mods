@@ -1,361 +1,133 @@
 using System.Diagnostics;
 using System.Reflection;
-using BaseLib.Abstracts;
 using Downfall.Core;
 using Downfall.Hermit;
 using Godot;
 using MegaCrit.Sts2.Core.Assets;
 using MegaCrit.Sts2.Core.AutoSlay.Helpers;
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.CardRewardAlternatives;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Entities.Relics;
 using MegaCrit.Sts2.Core.Factories;
 using MegaCrit.Sts2.Core.GameActions;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Helpers;
-using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Map;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Combat;
 using MegaCrit.Sts2.Core.Nodes.RestSite;
 using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
 using MegaCrit.Sts2.Core.Random;
-using MegaCrit.Sts2.Core.Rooms;
-using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Settings;
 using MegaCrit.Sts2.Core.TestSupport;
 using MegaCrit.Sts2.Core.Unlocks;
-using MegaCrit.Sts2.Core.ValueProps;
 
 namespace Downfall.Testing;
 
 internal static class DownfallAutoTestRunner
 {
-    private static int _unhandledErrors;
-    private static ICardSelector _activeCardSelector = new AutoSlayCardSelector(new Rng(1));
-
-    private sealed class DelegatingCardSelector : ICardSelector
-    {
-        public Task<IEnumerable<CardModel>> GetSelectedCards(IEnumerable<CardModel> options, int minSelect, int maxSelect) =>
-            _activeCardSelector.GetSelectedCards(options, minSelect, maxSelect);
-
-        public CardRewardSelection GetSelectedCardReward(
-            IReadOnlyList<CardCreationResult> options,
-            IReadOnlyList<CardRewardAlternative> alternatives) =>
-            _activeCardSelector.GetSelectedCardReward(options, alternatives);
-    }
-
-    private sealed class PredicateCardSelector(Func<CardModel, bool> preferred) : ICardSelector
-    {
-        public Task<IEnumerable<CardModel>> GetSelectedCards(IEnumerable<CardModel> options, int minSelect, int maxSelect)
-        {
-            var list = options.ToList();
-            var matched = list.Where(preferred).Take(maxSelect).ToList();
-            if (matched.Count < minSelect)
-            {
-                matched.AddRange(list.Except(matched).Take(minSelect - matched.Count));
-            }
-            return Task.FromResult<IEnumerable<CardModel>>(matched);
-        }
-
-        public CardRewardSelection GetSelectedCardReward(
-            IReadOnlyList<CardCreationResult> options,
-            IReadOnlyList<CardRewardAlternative> alternatives) =>
-            new AutoSlayCardSelector(new Rng(1)).GetSelectedCardReward(options, alternatives);
-    }
-
-    private sealed class CardSelectorScope : IDisposable
-    {
-        private readonly ICardSelector _previous;
-
-        public CardSelectorScope(ICardSelector next)
-        {
-            _previous = _activeCardSelector;
-            _activeCardSelector = next;
-        }
-
-        public void Dispose() => _activeCardSelector = _previous;
-    }
-
-    private sealed class CancelSelector : ICardSelector
-    {
-        public Task<IEnumerable<CardModel>> GetSelectedCards(IEnumerable<CardModel> options, int minSelect, int maxSelect) =>
-            Task.FromResult(Enumerable.Empty<CardModel>());
-
-        public CardRewardSelection GetSelectedCardReward(
-            IReadOnlyList<CardCreationResult> options,
-            IReadOnlyList<CardRewardAlternative> alternatives) =>
-            new AutoSlayCardSelector(new Rng(1)).GetSelectedCardReward(options, alternatives);
-    }
-
     internal static IDisposable PreferCards(Func<CardModel, bool> preferred) =>
-        new CardSelectorScope(new PredicateCardSelector(preferred));
+        AutoTestHarness.PreferCards(preferred);
 
     internal static IDisposable CancelCardSelection() =>
-        new CardSelectorScope(new CancelSelector());
+        AutoTestHarness.CancelCardSelection();
 
-    public static void Start()
-    {
-        _ = RunAllAsync();
-    }
+    public static void Start() => _ = RunAllAsync();
 
-    internal static void Log(string msg)
-    {
-        Console.WriteLine($"[AUTOTEST] {msg}");
-        Console.Out.Flush();
-    }
+    internal static void Log(string msg) => AutoTestHarness.Log(msg);
 
-    private static async Task RunAllAsync()
-    {
-        int passed = 0;
-        int failed = 0;
-        int exitCode = 1;
+    private static Task RunAllAsync() =>
+        AutoTestHarness.RunSuiteAsync(
+            "DOWNFALL_AUTOTEST_FILTER",
+            "DOWNFALL_AUTOTEST_SHARD",
+            GetAllTests(),
+            CleanupRun,
+            perTestTimeoutSeconds: 45);
 
-        void OnUnobserved(object? _, UnobservedTaskExceptionEventArgs e)
-        {
-            Interlocked.Increment(ref _unhandledErrors);
-            Log($"UNOBSERVED EXCEPTION: {e.Exception}");
-            e.SetObserved();
-        }
+    internal static IReadOnlyList<(string Name, Func<Task> Run)> GetAllTests() =>
+    [
+        ("BootAndCoexistenceSmoke", TestBootAndCoexistenceSmoke),
+        ("ModelDbAssetsAndLocIntegrity", TestModelDbAssetsAndLocIntegrity),
+        ("HermitVisualsRuntime", HermitTests.TestVisualsRuntime),
+        ("HermitStarterCombat", HermitTests.TestStarterCombat),
+        ("HermitCommonCardsInCombat", HermitTests.TestCommonCardsInCombat),
+        ("HermitUncommonBatch1InCombat", HermitTests.TestUncommonBatch1InCombat),
+        ("HermitUncommonBatch2InCombat", HermitTests.TestUncommonBatch2InCombat),
+        ("HermitRareCardsInCombat", HermitTests.TestRareCardsInCombat),
+        ("HermitRelicsAndPotionsInCombat", HermitTests.TestRelicsAndPotionsInCombat),
+        ("AwakenedVisualsRuntime", AwakenedTests.TestVisualsRuntime),
+        ("AwakenedStarterCombat", AwakenedTests.TestStarterCombat),
+        ("AwakenedCommonCardsInCombat", AwakenedTests.TestCommonCardsInCombat),
+        ("AwakenedUncommonBatch1InCombat", AwakenedTests.TestUncommonBatch1InCombat),
+        ("AwakenedUncommonBatch2InCombat", AwakenedTests.TestUncommonBatch2InCombat),
+        ("AwakenedRareCardsInCombat", AwakenedTests.TestRareCardsInCombat),
+        ("AwakenedRelicsAndPotionsInCombat", AwakenedTests.TestRelicsAndPotionsInCombat),
+        ("GremlinVisualsRuntime", GremlinTests.TestVisualsRuntime),
+        ("GremlinStarterCombat", GremlinTests.TestStarterCombat),
+        ("GremlinCommonCardsInCombat", GremlinTests.TestCommonCardsInCombat),
+        ("GremlinUncommonBatch1InCombat", GremlinTests.TestUncommonBatch1InCombat),
+        ("GremlinUncommonBatch2InCombat", GremlinTests.TestUncommonBatch2InCombat),
+        ("GremlinRareCardsInCombat", GremlinTests.TestRareCardsInCombat),
+        ("GremlinRelicsAndPotionsInCombat", GremlinTests.TestRelicsAndPotionsInCombat),
+        ("ChampVisualsRuntime", ChampTests.TestVisualsRuntime),
+        ("ChampStarterCombat", ChampTests.TestStarterCombat),
+        ("ChampCommonCardsInCombat", ChampTests.TestCommonCardsInCombat),
+        ("ChampUncommonBatch1InCombat", ChampTests.TestUncommonBatch1InCombat),
+        ("ChampUncommonBatch2InCombat", ChampTests.TestUncommonBatch2InCombat),
+        ("ChampRareCardsInCombat", ChampTests.TestRareCardsInCombat),
+        ("ChampRelicsAndPotionsInCombat", ChampTests.TestRelicsAndPotionsInCombat),
+        ("SneckoVisualsRuntime", SneckoTests.TestVisualsRuntime),
+        ("SneckoStarterCombat", SneckoTests.TestStarterCombat),
+        ("SneckoCommonCardsInCombat", SneckoTests.TestCommonCardsInCombat),
+        ("SneckoUncommonBatch1InCombat", SneckoTests.TestUncommonBatch1InCombat),
+        ("SneckoUncommonBatch2InCombat", SneckoTests.TestUncommonBatch2InCombat),
+        ("SneckoRareCardsInCombat", SneckoTests.TestRareCardsInCombat),
+        ("SneckoRelicsAndPotionsInCombat", SneckoTests.TestRelicsAndPotionsInCombat),
+        ("SlimeboundVisualsRuntime", SlimeboundTests.TestVisualsRuntime),
+        ("SlimeboundStarterCombat", SlimeboundTests.TestStarterCombat),
+        ("SlimeboundCommonCardsInCombat", SlimeboundTests.TestCommonCardsInCombat),
+        ("SlimeboundUncommonBatch1InCombat", SlimeboundTests.TestUncommonBatch1AndSpecialistsInCombat),
+        ("SlimeboundUncommonBatch2InCombat", SlimeboundTests.TestUncommonBatch2InCombat),
+        ("SlimeboundRareCardsInCombat", SlimeboundTests.TestRareCardsInCombat),
+        ("SlimeboundRelicsAndPotionsInCombat", SlimeboundTests.TestRelicsAndPotionsInCombat),
+        ("GuardianVisualsRuntime", GuardianTests.TestVisualsRuntime),
+        ("GuardianStarterGemsStasisAndRestSite", GuardianTests.TestStarterGemsStasisAndRestSite),
+        ("GuardianCommonCardsInCombat", GuardianTests.TestCommonCardsInCombat),
+        ("GuardianUncommonBatch1InCombat", GuardianTests.TestUncommonBatch1InCombat),
+        ("GuardianUncommonBatch2InCombat", GuardianTests.TestUncommonBatch2InCombat),
+        ("GuardianRareCardsInCombat", GuardianTests.TestRareCardsInCombat),
+        ("GuardianRelicsAndPotionsInCombat", GuardianTests.TestRelicsAndPotionsInCombat),
+        ("HexaVisualsRuntime", HexaghostTests.TestVisualsRuntime),
+        ("HexaStarterGhostflamesAndAfterlife", HexaghostTests.TestStarterGhostflamesAndAfterlife),
+        ("HexaCommonCardsInCombat", HexaghostTests.TestCommonCardsInCombat),
+        ("HexaUncommonBatch1InCombat", HexaghostTests.TestUncommonBatch1InCombat),
+        ("HexaUncommonBatch2InCombat", HexaghostTests.TestUncommonBatch2InCombat),
+        ("HexaRareCardsInCombat", HexaghostTests.TestRareCardsInCombat),
+        ("HexaRelicsAndPotionsInCombat", HexaghostTests.TestRelicsAndPotionsInCombat),
+        ("AutomatonVisualsRuntime", AutomatonTests.TestVisualsRuntime),
+        ("AutomatonStarterEncodeAndFunctionCompile", AutomatonTests.TestStarterEncodeAndFunctionCompile),
+        ("AutomatonCommonCardsInCombat", AutomatonTests.TestCommonCardsInCombat),
+        ("AutomatonUncommonBatch1InCombat", AutomatonTests.TestUncommonBatch1InCombat),
+        ("AutomatonUncommonBatch2InCombat", AutomatonTests.TestUncommonBatch2InCombat),
+        ("AutomatonRareCardsInCombat", AutomatonTests.TestRareCardsInCombat),
+        ("AutomatonRelicsAndPotionsInCombat", AutomatonTests.TestRelicsAndPotionsInCombat),
+        ("CollectorVisualsRuntime", CollectorTests.TestVisualsRuntime),
+        ("CollectorStarterMechanicsAndCollection", CollectorTests.TestStarterMechanicsAndCollection),
+        ("CollectorCommonCardsInCombat", CollectorTests.TestCommonCardsInCombat),
+        ("CollectorUncommonBatch1InCombat", CollectorTests.TestUncommonBatch1InCombat),
+        ("CollectorUncommonBatch2InCombat", CollectorTests.TestUncommonBatch2InCombat),
+        ("CollectorRareCardsInCombat", CollectorTests.TestRareCardsInCombat),
+        ("CollectorRelicsAndPotionsInCombat", CollectorTests.TestRelicsAndPotionsInCombat),
+    ];
 
-        void OnUnhandled(object _, UnhandledExceptionEventArgs e)
-        {
-            Interlocked.Increment(ref _unhandledErrors);
-            Log($"UNHANDLED EXCEPTION: {e.ExceptionObject}");
-        }
+    internal static void CleanupRun() => AutoTestHarness.CleanupRun();
 
-        TaskScheduler.UnobservedTaskException += OnUnobserved;
-        AppDomain.CurrentDomain.UnhandledException += OnUnhandled;
+    internal static void CollectNodes<T>(Node root, List<T> results) where T : Node =>
+        AutoTestHarness.CollectNodes(root, results);
 
-        try
-        {
-            Log("Waiting for NGame.GameStartupComplete...");
-            var suiteTimer = Stopwatch.StartNew();
-            await NGame.Instance!.GameStartupComplete.WaitAsync(TimeSpan.FromSeconds(45));
-            Log($"Startup ready in {suiteTimer.Elapsed.TotalSeconds:F1}s");
+    internal static Task<(Player Player, RunState RunState, CombatState CombatState)> StartCombatAsync<TCharacter>(string seed)
+        where TCharacter : CharacterModel =>
+        AutoTestHarness.StartCombatAsync<TCharacter>(seed);
 
-            NonInteractiveMode.AutoSlayerCheck = () => true;
-            SaveManager.Instance.PrefsSave.FastMode = FastModeType.Instant;
-            SaveManager.Instance.SetFtuesEnabled(false);
-            PreloadManager.Enabled = false;
-
-            var filter = System.Environment.GetEnvironmentVariable("DOWNFALL_AUTOTEST_FILTER");
-            var shardEnv = System.Environment.GetEnvironmentVariable("DOWNFALL_AUTOTEST_SHARD");
-            int shardIndex = 0;
-            int shardCount = 1;
-            if (!string.IsNullOrEmpty(shardEnv))
-            {
-                var parts = shardEnv.Split('/');
-                if (parts.Length != 2
-                    || !int.TryParse(parts[0], out int idx)
-                    || !int.TryParse(parts[1], out int cnt)
-                    || cnt <= 0 || idx < 0 || idx >= cnt)
-                {
-                    throw new ArgumentException($"Invalid DOWNFALL_AUTOTEST_SHARD='{shardEnv}' (expected 0-indexed 'i/N')");
-                }
-                shardIndex = idx;
-                shardCount = cnt;
-            }
-
-            (string Name, Func<Task> Run)[] tests =
-            [
-                ("BootAndCoexistenceSmoke", TestBootAndCoexistenceSmoke),
-                ("ModelDbAssetsAndLocIntegrity", TestModelDbAssetsAndLocIntegrity),
-                ("HermitVisualsRuntime", HermitTests.TestVisualsRuntime),
-                ("HermitStarterCombat", HermitTests.TestStarterCombat),
-                ("HermitCommonCardsInCombat", HermitTests.TestCommonCardsInCombat),
-                ("HermitUncommonBatch1InCombat", HermitTests.TestUncommonBatch1InCombat),
-                ("HermitUncommonBatch2InCombat", HermitTests.TestUncommonBatch2InCombat),
-                ("HermitRareCardsInCombat", HermitTests.TestRareCardsInCombat),
-                ("HermitRelicsAndPotionsInCombat", HermitTests.TestRelicsAndPotionsInCombat),
-                ("AwakenedVisualsRuntime", AwakenedTests.TestVisualsRuntime),
-                ("AwakenedStarterCombat", AwakenedTests.TestStarterCombat),
-                ("AwakenedCommonCardsInCombat", AwakenedTests.TestCommonCardsInCombat),
-                ("AwakenedUncommonBatch1InCombat", AwakenedTests.TestUncommonBatch1InCombat),
-                ("AwakenedUncommonBatch2InCombat", AwakenedTests.TestUncommonBatch2InCombat),
-                ("AwakenedRareCardsInCombat", AwakenedTests.TestRareCardsInCombat),
-                ("AwakenedRelicsAndPotionsInCombat", AwakenedTests.TestRelicsAndPotionsInCombat),
-                ("GremlinVisualsRuntime", GremlinTests.TestVisualsRuntime),
-                ("GremlinStarterCombat", GremlinTests.TestStarterCombat),
-                ("GremlinCommonCardsInCombat", GremlinTests.TestCommonCardsInCombat),
-                ("GremlinUncommonBatch1InCombat", GremlinTests.TestUncommonBatch1InCombat),
-                ("GremlinUncommonBatch2InCombat", GremlinTests.TestUncommonBatch2InCombat),
-                ("GremlinRareCardsInCombat", GremlinTests.TestRareCardsInCombat),
-                ("GremlinRelicsAndPotionsInCombat", GremlinTests.TestRelicsAndPotionsInCombat),
-                ("ChampVisualsRuntime", ChampTests.TestVisualsRuntime),
-                ("ChampStarterCombat", ChampTests.TestStarterCombat),
-                ("ChampCommonCardsInCombat", ChampTests.TestCommonCardsInCombat),
-                ("ChampUncommonBatch1InCombat", ChampTests.TestUncommonBatch1InCombat),
-                ("ChampUncommonBatch2InCombat", ChampTests.TestUncommonBatch2InCombat),
-                ("ChampRareCardsInCombat", ChampTests.TestRareCardsInCombat),
-                ("ChampRelicsAndPotionsInCombat", ChampTests.TestRelicsAndPotionsInCombat),
-                ("SneckoVisualsRuntime", SneckoTests.TestVisualsRuntime),
-                ("SneckoStarterCombat", SneckoTests.TestStarterCombat),
-                ("SneckoCommonCardsInCombat", SneckoTests.TestCommonCardsInCombat),
-                ("SneckoUncommonBatch1InCombat", SneckoTests.TestUncommonBatch1InCombat),
-                ("SneckoUncommonBatch2InCombat", SneckoTests.TestUncommonBatch2InCombat),
-                ("SneckoRareCardsInCombat", SneckoTests.TestRareCardsInCombat),
-                ("SneckoRelicsAndPotionsInCombat", SneckoTests.TestRelicsAndPotionsInCombat),
-                ("SlimeboundVisualsRuntime", SlimeboundTests.TestVisualsRuntime),
-                ("SlimeboundStarterCombat", SlimeboundTests.TestStarterCombat),
-                ("SlimeboundCommonCardsInCombat", SlimeboundTests.TestCommonCardsInCombat),
-                ("SlimeboundUncommonBatch1InCombat", SlimeboundTests.TestUncommonBatch1AndSpecialistsInCombat),
-                ("SlimeboundUncommonBatch2InCombat", SlimeboundTests.TestUncommonBatch2InCombat),
-                ("SlimeboundRareCardsInCombat", SlimeboundTests.TestRareCardsInCombat),
-                ("SlimeboundRelicsAndPotionsInCombat", SlimeboundTests.TestRelicsAndPotionsInCombat),
-                ("GuardianVisualsRuntime", GuardianTests.TestVisualsRuntime),
-                ("GuardianStarterGemsStasisAndRestSite", GuardianTests.TestStarterGemsStasisAndRestSite),
-                ("GuardianCommonCardsInCombat", GuardianTests.TestCommonCardsInCombat),
-                ("GuardianUncommonBatch1InCombat", GuardianTests.TestUncommonBatch1InCombat),
-                ("GuardianUncommonBatch2InCombat", GuardianTests.TestUncommonBatch2InCombat),
-                ("GuardianRareCardsInCombat", GuardianTests.TestRareCardsInCombat),
-                ("GuardianRelicsAndPotionsInCombat", GuardianTests.TestRelicsAndPotionsInCombat),
-                ("HexaVisualsRuntime", HexaghostTests.TestVisualsRuntime),
-                ("HexaStarterGhostflamesAndAfterlife", HexaghostTests.TestStarterGhostflamesAndAfterlife),
-                ("HexaCommonCardsInCombat", HexaghostTests.TestCommonCardsInCombat),
-                ("HexaUncommonBatch1InCombat", HexaghostTests.TestUncommonBatch1InCombat),
-                ("HexaUncommonBatch2InCombat", HexaghostTests.TestUncommonBatch2InCombat),
-                ("HexaRareCardsInCombat", HexaghostTests.TestRareCardsInCombat),
-                ("HexaRelicsAndPotionsInCombat", HexaghostTests.TestRelicsAndPotionsInCombat),
-                ("AutomatonVisualsRuntime", AutomatonTests.TestVisualsRuntime),
-                ("AutomatonStarterEncodeAndFunctionCompile", AutomatonTests.TestStarterEncodeAndFunctionCompile),
-                ("AutomatonCommonCardsInCombat", AutomatonTests.TestCommonCardsInCombat),
-                ("AutomatonUncommonBatch1InCombat", AutomatonTests.TestUncommonBatch1InCombat),
-                ("AutomatonUncommonBatch2InCombat", AutomatonTests.TestUncommonBatch2InCombat),
-                ("AutomatonRareCardsInCombat", AutomatonTests.TestRareCardsInCombat),
-                ("AutomatonRelicsAndPotionsInCombat", AutomatonTests.TestRelicsAndPotionsInCombat),
-                ("CollectorVisualsRuntime", CollectorTests.TestVisualsRuntime),
-                ("CollectorStarterMechanicsAndCollection", CollectorTests.TestStarterMechanicsAndCollection),
-                ("CollectorCommonCardsInCombat", CollectorTests.TestCommonCardsInCombat),
-                ("CollectorUncommonBatch1InCombat", CollectorTests.TestUncommonBatch1InCombat),
-                ("CollectorUncommonBatch2InCombat", CollectorTests.TestUncommonBatch2InCombat),
-                ("CollectorRareCardsInCombat", CollectorTests.TestRareCardsInCombat),
-                ("CollectorRelicsAndPotionsInCombat", CollectorTests.TestRelicsAndPotionsInCombat),
-            ];
-
-            int matchedIndex = 0;
-            foreach (var (name, run) in tests)
-            {
-                if (!string.IsNullOrEmpty(filter) && !name.Contains(filter, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                if (matchedIndex++ % shardCount != shardIndex)
-                    continue;
-
-                var errorsBefore = Volatile.Read(ref _unhandledErrors);
-                var testTimer = Stopwatch.StartNew();
-                try
-                {
-                    _activeCardSelector = new AutoSlayCardSelector(new Rng(1));
-                    using var selectorScope = CardSelectorStack.SetTestSelector(new DelegatingCardSelector());
-                    Log($"RUN  {name}");
-                    await run().WaitAsync(TimeSpan.FromSeconds(45));
-                    AutoTestAssert.Equal(errorsBefore, Volatile.Read(ref _unhandledErrors), $"{name} triggered unhandled background exceptions");
-                    passed++;
-                    Log($"PASS {name} ({testTimer.Elapsed.TotalSeconds:F1}s)");
-                }
-                catch (Exception ex)
-                {
-                    failed++;
-                    Log($"FAIL {name} ({testTimer.Elapsed.TotalSeconds:F1}s): {ex}");
-                }
-                finally
-                {
-                    CleanupRun();
-                }
-            }
-
-            var totalUnhandled = Volatile.Read(ref _unhandledErrors);
-            if (failed == 0 && totalUnhandled == 0 && matchedIndex > 0)
-            {
-                exitCode = 0;
-                Log($"SUMMARY: ALL PASSED ({passed}/{passed}) in {suiteTimer.Elapsed.TotalSeconds:F1}s");
-            }
-            else
-            {
-                exitCode = 1;
-                Log($"SUMMARY: FAILED (passed={passed}, failed={failed}, matched={matchedIndex}, unhandled={totalUnhandled}) in {suiteTimer.Elapsed.TotalSeconds:F1}s");
-            }
-        }
-        catch (Exception ex)
-        {
-            Log($"FATAL RUNNER ERROR: {ex}");
-            exitCode = 1;
-        }
-        finally
-        {
-            TaskScheduler.UnobservedTaskException -= OnUnobserved;
-            AppDomain.CurrentDomain.UnhandledException -= OnUnhandled;
-            Console.Out.Flush();
-            NGame.Instance?.GetTree()?.Quit(exitCode);
-        }
-    }
-
-    internal static void CleanupRun()
-    {
-        if (RunManager.Instance.IsInProgress)
-        {
-            RunManager.Instance.CleanUp(graceful: false);
-        }
-    }
-
-    internal static void CollectNodes<T>(Node root, List<T> results) where T : Node
-    {
-        if (root is T match && !match.IsQueuedForDeletion())
-            results.Add(match);
-        foreach (var child in root.GetChildren())
-            CollectNodes(child, results);
-    }
-
-    internal static async Task<(Player Player, RunState RunState, CombatState CombatState)> StartCombatAsync<TCharacter>(string seed)
-        where TCharacter : CharacterModel
-    {
-        var player = Player.CreateForNewRun<TCharacter>(new UnlockState(SaveManager.Instance.Progress), 1uL);
-        var runState = await NGame.Instance!.StartNewSingleplayerRun(
-            player,
-            shouldSave: false,
-            ActModel.GetDefaultList(),
-            Array.Empty<ModifierModel>(),
-            seed,
-            GameMode.Standard,
-            isCustomGame: false);
-
-        var encounter = ModelDb.Encounter<MegaCrit.Sts2.Core.Models.Encounters.NibbitsWeak>().ToMutable();
-        await RunManager.Instance.EnterRoomDebug(RoomType.Monster, MapPointType.Monster, encounter, showTransition: false);
-
-        var combatRoom = AutoTestAssert.NotNull(runState.CurrentRoom as CombatRoom, "Entered CombatRoom");
-        var combatState = AutoTestAssert.NotNull(combatRoom.CombatState, "CombatState active");
-        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
-        return (player, runState, combatState);
-    }
-
-    internal static async Task EndTurnAndWaitForRoundAsync(Player player, int targetRound)
-    {
-        var tcs = new TaskCompletionSource();
-        void OnTurnStarted(CombatState state)
-        {
-            if (state.CurrentSide == CombatSide.Player && state.RoundNumber >= targetRound)
-                tcs.TrySetResult();
-        }
-
-        CombatManager.Instance.TurnStarted += OnTurnStarted;
-        try
-        {
-            int currentRound = player.Creature.CombatState?.RoundNumber ?? (targetRound - 1);
-            RunManager.Instance.ActionQueueSynchronizer.RequestEnqueue(new EndPlayerTurnAction(player, currentRound));
-            await tcs.Task.WaitAsync(TimeSpan.FromSeconds(15));
-            await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
-        }
-        finally
-        {
-            CombatManager.Instance.TurnStarted -= OnTurnStarted;
-        }
-    }
+    internal static Task EndTurnAndWaitForRoundAsync(Player player, int targetRound) =>
+        AutoTestHarness.EndTurnAndWaitForRoundAsync(player, targetRound);
 
     internal static async Task RunCharacterVisualsRuntimeTest<TCharacter>(
         string seed,

@@ -3,7 +3,6 @@ using Downfall.Hermit.Cards;
 using Downfall.Hermit.Relics;
 using Godot;
 using MegaCrit.Sts2.Core.Entities.Characters;
-using MegaCrit.Sts2.Core.Models;
 
 namespace Downfall.Hermit;
 

@@ -1,11 +1,3 @@
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Core;
 using Packmaster.Powers;
 
@@ -14,8 +6,6 @@ namespace Packmaster.Cards.Blacksmiths;
 public sealed class QuickFix()
     : PackmasterCard(0, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override string PortraitKey => "quick_fix";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new BlockVar(3m, ValueProp.Move)
@@ -47,8 +37,6 @@ public sealed class QuickFix()
 public sealed class RedHotHammer()
     : PackmasterCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "red_hot_hammer";
-
     public override int MaxUpgradeLevel => 99;
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -75,8 +63,6 @@ public sealed class RedHotHammer()
 public sealed class SharpeningSheath()
     : PackmasterCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override string PortraitKey => "sharpening_sheath";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new CardsVar(2)
@@ -103,8 +89,6 @@ public sealed class SharpeningSheath()
 public sealed class CarelessSwing()
     : PackmasterCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "careless_swing";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(10m, ValueProp.Move)
@@ -146,8 +130,6 @@ public sealed class CarelessSwing()
 public sealed class HeartOfTheForge()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "heart_of_the_forge";
-
     public override int MaxUpgradeLevel => 99;
 
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain, CardKeyword.Exhaust];
@@ -187,8 +169,6 @@ public sealed class HeartOfTheForge()
 public sealed class SetUpShop()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "set_up_shop";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new CardsVar(2)
@@ -225,8 +205,6 @@ public sealed class SetUpShop()
 public sealed class BlacksmithsShield()
     : PackmasterCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "blacksmiths_shield";
-
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PowerCmd.Apply<BlacksmithsShieldPower>(choiceContext, Owner.Creature, 1m, Owner.Creature, this);
@@ -241,8 +219,6 @@ public sealed class BlacksmithsShield()
 public sealed class MastersStrike()
     : PackmasterCard(2, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "masters_strike";
-
     protected override HashSet<CardTag> CanonicalTags => [CardTag.Strike];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -275,8 +251,6 @@ public sealed class MastersStrike()
 public sealed class ScrapMetal()
     : PackmasterCard(0, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "scrap_metal";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -319,8 +293,6 @@ public sealed class ScrapMetal()
 public sealed class Masterwork()
     : PackmasterCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "masterwork";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new IntVar("Upgrades", 2m),

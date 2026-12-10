@@ -1,11 +1,3 @@
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Powers;
 
 namespace Packmaster.Cards.BoardGame;
@@ -13,8 +5,6 @@ namespace Packmaster.Cards.BoardGame;
 public sealed class RollToMove()
     : PackmasterCard(2, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override string PortraitKey => "roll_to_move";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new BlockVar(10m, ValueProp.Move)
@@ -40,8 +30,6 @@ public sealed class RollToMove()
 public sealed class FlickDice()
     : PackmasterCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "flick_dice";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(8m, ValueProp.Move)
@@ -73,8 +61,6 @@ public sealed class FlickDice()
 public sealed class ThrowChips()
     : PackmasterCard(0, CardType.Attack, CardRarity.Common, TargetType.RandomEnemy), IRerollBoardCard
 {
-    protected override string PortraitKey => "throw_chips";
-
     protected override bool HasEnergyCostX => true;
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -113,8 +99,6 @@ public sealed class ThrowChips()
 public sealed class PocketAce()
     : PackmasterCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "pocket_ace";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -148,8 +132,6 @@ public sealed class PocketAce()
 public sealed class Reroller()
     : PackmasterCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy), IRerollBoardCard
 {
-    protected override string PortraitKey => "reroller";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new BlockVar(8m, ValueProp.Move),
@@ -182,8 +164,6 @@ public sealed class Reroller()
 public sealed class PerceptionCheck()
     : PackmasterCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "perception_check";
-
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
     [
         HoverTipFactory.FromPower<DicePower>()
@@ -203,8 +183,6 @@ public sealed class PerceptionCheck()
 public sealed class AllIn()
     : PackmasterCard(3, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "all_in";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -267,8 +245,6 @@ public sealed class D20()
 public sealed class GoToJail()
     : PackmasterCard(-1, CardType.Skill, CardRarity.Rare, TargetType.None)
 {
-    protected override string PortraitKey => "go_to_jail";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Unplayable, CardKeyword.Exhaust];
 
     public override bool CanBeGeneratedInCombat => false;
@@ -299,8 +275,6 @@ public sealed class GoToJail()
 public sealed class LevelUp()
     : PackmasterCard(1, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "level_up";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new PowerVar<AdvantagePower>(1m)

@@ -4,8 +4,6 @@ using Godot;
 using HarmonyLib;
 using MegaCrit.Sts2.addons.mega_text;
 using MegaCrit.Sts2.Core.Assets;
-using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Nodes.Orbs;
 
 namespace Downfall.Core;

@@ -3,7 +3,6 @@ using Downfall.Champ.Relics;
 using Downfall.Core;
 using Godot;
 using MegaCrit.Sts2.Core.Entities.Characters;
-using MegaCrit.Sts2.Core.Models;
 
 namespace Downfall.Champ;
 

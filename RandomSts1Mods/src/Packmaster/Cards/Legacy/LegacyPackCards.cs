@@ -1,16 +1,5 @@
 using System.Runtime.CompilerServices;
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Entities.Powers;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Potions;
-using MegaCrit.Sts2.Core.Models.Powers;
-using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Core;
 using Packmaster.Powers;
 
@@ -19,8 +8,6 @@ namespace Packmaster.Cards.Legacy;
 public sealed class AcidicSpray()
     : PackmasterCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "acidic_spray";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(4m, ValueProp.Move),
@@ -62,8 +49,6 @@ public sealed class AcidicSpray()
 public sealed class CaptainsCabin()
     : PackmasterCard(2, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override string PortraitKey => "captains_cabin";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new BlockVar(14m, ValueProp.Move),
@@ -98,8 +83,6 @@ public sealed class CaptainsCabin()
 public sealed class Cannonball()
     : PackmasterCard(0, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy, showInCardLibrary: false), IColorlessCard
 {
-    protected override string PortraitKey => "cannonball";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -126,8 +109,6 @@ public sealed class Cannonball()
 public sealed class ScrapCannon()
     : PackmasterCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "scrap_cannon";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(9m, ValueProp.Move)
@@ -167,8 +148,6 @@ public sealed class ScrapCannon()
 public sealed class BloodRitual()
     : PackmasterCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "blood_ritual";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new IntVar("HpLoss", 5m)
@@ -205,8 +184,6 @@ public sealed class BloodRitual()
 public sealed class SlimeSpray()
     : PackmasterCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AllEnemies)
 {
-    protected override string PortraitKey => "slime_spray";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Retain];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -252,8 +229,6 @@ public sealed class StickStrike()
     : PackmasterCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
     internal static readonly ConditionalWeakTable<PlayerCombatState, StickStrike> LastPlayedByPlayer = new();
-
-    protected override string PortraitKey => "stick_strike";
 
     protected override HashSet<CardTag> CanonicalTags => [CardTag.Strike];
 
@@ -301,8 +276,6 @@ public sealed class StickStrike()
 public sealed class Stick()
     : PackmasterCard(0, CardType.Skill, CardRarity.Token, TargetType.Self, showInCardLibrary: false), IColorlessCard
 {
-    protected override string PortraitKey => "stick";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -359,8 +332,6 @@ public sealed class Stick()
 public sealed class TerrorOfTheSeas()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.AllEnemies)
 {
-    protected override string PortraitKey => "terror_of_the_seas";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -398,8 +369,6 @@ public sealed class TerrorOfTheSeas()
 public sealed class MassProduction()
     : PackmasterCard(3, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "mass_production";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
@@ -437,8 +406,6 @@ public sealed class MassProduction()
 public sealed class OverTime()
     : PackmasterCard(2, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "over_time";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new CalculationBaseVar(0m),
@@ -466,8 +433,6 @@ public sealed class OverTime()
 public sealed class PoisonMastery()
     : PackmasterCard(1, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "poison_mastery";
-
     public override bool CanBeGeneratedInCombat => false;
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>

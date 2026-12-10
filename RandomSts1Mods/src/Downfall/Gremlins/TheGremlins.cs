@@ -3,7 +3,6 @@ using Downfall.Gremlins.Cards;
 using Downfall.Gremlins.Relics;
 using Godot;
 using MegaCrit.Sts2.Core.Entities.Characters;
-using MegaCrit.Sts2.Core.Models;
 
 namespace Downfall.Gremlins;
 

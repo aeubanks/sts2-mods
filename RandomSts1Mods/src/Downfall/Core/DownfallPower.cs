@@ -1,6 +1,3 @@
-using BaseLib.Abstracts;
-using MegaCrit.Sts2.Core.Helpers;
-
 namespace Downfall.Core;
 
 public abstract class DownfallPower : CustomPowerModel

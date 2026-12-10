@@ -1,5 +1,3 @@
-using MegaCrit.Sts2.Core.Entities.Cards;
-
 namespace Downfall.Awakened;
 
 public abstract class AwakenedSpellCard(

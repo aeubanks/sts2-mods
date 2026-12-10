@@ -1,12 +1,3 @@
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.Models.Powers;
-using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Powers;
 
 namespace Packmaster.Cards.Alignment;
@@ -14,8 +5,6 @@ namespace Packmaster.Cards.Alignment;
 public sealed class Conjunction()
     : PackmasterCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override string PortraitKey => "conjunction";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -40,8 +29,6 @@ public sealed class Conjunction()
 public sealed class Opposition()
     : PackmasterCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override string PortraitKey => "opposition";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -77,8 +64,6 @@ public sealed class Opposition()
 public sealed class Divination()
     : PackmasterCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override string PortraitKey => "divination";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new CardsVar(3)
@@ -110,8 +95,6 @@ public sealed class Divination()
 public sealed class Quincunx()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "quincunx";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -149,8 +132,6 @@ public sealed class Quincunx()
 public sealed class Novile()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "novile";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -180,8 +161,6 @@ public sealed class Novile()
 public sealed class Square()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "square";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -206,8 +185,6 @@ public sealed class Square()
 public sealed class Glimpse()
     : PackmasterCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "glimpse";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new PowerVar<GlimpsePower>(3m)
@@ -237,8 +214,6 @@ public sealed class Glimpse()
 public sealed class Remember()
     : PackmasterCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "remember";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new PowerVar<RememberPower>(1m)
@@ -263,8 +238,6 @@ public sealed class Remember()
 public sealed class Trine()
     : PackmasterCard(2, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "trine";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal];
 
     public override async Task AfterCardDrawn(PlayerChoiceContext choiceContext, CardModel card, bool fromHandDraw)
@@ -284,8 +257,6 @@ public sealed class Trine()
 public sealed class Alignment()
     : PackmasterCard(0, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "alignment";
-
     protected override bool HasEnergyCostX => true;
 
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];

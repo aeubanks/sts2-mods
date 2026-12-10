@@ -2,18 +2,11 @@ using Downfall.Automaton;
 using Downfall.Automaton.Cards;
 using Godot;
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Context;
-using MegaCrit.Sts2.Core.Entities.Cards;
 using MegaCrit.Sts2.Core.Entities.Multiplayer;
-using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.GameActions;
 using MegaCrit.Sts2.Core.Map;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
 using MegaCrit.Sts2.Core.Models.Events;
-using MegaCrit.Sts2.Core.Models.Powers;
 using MegaCrit.Sts2.Core.Multiplayer;
 using MegaCrit.Sts2.Core.Multiplayer.Connection;
 using MegaCrit.Sts2.Core.Multiplayer.Game;
@@ -22,8 +15,6 @@ using MegaCrit.Sts2.Core.Nodes;
 using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
 using MegaCrit.Sts2.Core.Nodes.Screens.CardSelection;
 using MegaCrit.Sts2.Core.Nodes.Screens.Overlays;
-using MegaCrit.Sts2.Core.Rooms;
-using MegaCrit.Sts2.Core.Runs;
 using MegaCrit.Sts2.Core.Saves;
 using MegaCrit.Sts2.Core.Settings;
 using MegaCrit.Sts2.Core.Timeline;
@@ -132,6 +123,7 @@ internal static class MultiplayerAutoTestRunner
             MegaCrit.Sts2.Core.Logging.Logger.logLevelTypeMap[MegaCrit.Sts2.Core.Logging.LogType.Actions] = MegaCrit.Sts2.Core.Logging.LogLevel.Debug;
             SaveManager.Instance.PrefsSave.FastMode = FastModeType.Instant;
             SaveManager.Instance.Progress.EnableFtues = false;
+            MegaCrit.Sts2.Core.Assets.PreloadManager.Enabled = false;
             SaveManager.Instance.Progress.ObtainEpochOverride(EpochModel.GetId<NeowEpoch>(), EpochState.Revealed);
             PackmasterConfig.AllPacksMode = false;
             PackmasterConfig.PacksPerRun = 7;
@@ -206,7 +198,7 @@ internal static class MultiplayerAutoTestRunner
             AppDomain.CurrentDomain.UnhandledException -= OnUnhandled;
             try { RunManager.Instance.CleanUp(graceful: true); } catch { }
             await NextFrame();
-            ((SceneTree)Engine.GetMainLoop()).Quit(exitCode);
+            AutoTestHarness.FastExit(exitCode);
         }
     }
 
@@ -303,7 +295,7 @@ internal static class MultiplayerAutoTestRunner
                 {
                     lastErr = ex;
                     clientService.Disconnect(NetError.Quit);
-                    await Task.Delay(300);
+                    await Task.Delay(50);
                 }
             }
 

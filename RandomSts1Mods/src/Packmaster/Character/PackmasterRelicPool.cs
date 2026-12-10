@@ -1,4 +1,3 @@
-using BaseLib.Abstracts;
 using Godot;
 
 namespace Packmaster.Character;

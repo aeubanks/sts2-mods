@@ -1,13 +1,4 @@
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
-using MegaCrit.Sts2.Core.Models.Powers;
-using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Character;
 using Packmaster.Core;
 using Packmaster.Powers;
@@ -17,8 +8,6 @@ namespace Packmaster.Cards.GoddessOfExplosions;
 public sealed class ChainReaction()
     : PackmasterCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "chain_reaction";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(6m, ValueProp.Move),
@@ -55,8 +44,6 @@ public sealed class ChainReaction()
 public sealed class WaveMotionCannon()
     : PackmasterCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override string PortraitKey => "wave_motion_cannon";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new BlockVar(7m, ValueProp.Move),
@@ -84,8 +71,6 @@ public sealed class WaveMotionCannon()
 public sealed class Redshift()
     : PackmasterCard(2, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override string PortraitKey => "redshift";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new BlockVar(12m, ValueProp.Move),
@@ -113,8 +98,6 @@ public sealed class Redshift()
 public sealed class Countdown()
     : PackmasterCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "countdown";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new CardsVar(5),
@@ -147,8 +130,6 @@ public sealed class Countdown()
 public sealed class AtomicPiledriver()
     : PackmasterCard(2, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy, showInCardLibrary: false), IColorlessCard
 {
-    protected override string PortraitKey => "atomic_piledriver";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal, CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -187,8 +168,6 @@ public sealed class AtomicPiledriver()
 public sealed class NuclearFusion()
     : PackmasterCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "nuclear_fusion";
-
     protected override bool HasEnergyCostX => true;
 
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
@@ -258,8 +237,6 @@ public sealed class NuclearFusion()
 public sealed class MoreExplosions()
     : PackmasterCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "more_explosions";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new CardsVar(1)
@@ -301,8 +278,6 @@ public sealed class MoreExplosions()
 public sealed class Meltdown()
     : PackmasterCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "meltdown";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new EnergyVar(1)
@@ -327,8 +302,6 @@ public sealed class Meltdown()
 public sealed class ExplosiveForm()
     : PackmasterCard(3, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "explosive_form";
-
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
     [
         HoverTipFactory.FromCard<TheBomb>()
@@ -354,8 +327,6 @@ public sealed class ExplosiveForm()
 public sealed class KillerQueen()
     : PackmasterCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "killer_queen";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new IntVar("BlastDamage", 8m)
@@ -384,8 +355,6 @@ public sealed class KillerQueen()
 public sealed class EveOfDestruction()
     : PackmasterCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "eve_of_destruction";
-
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PowerCmd.Apply<EveOfDestructionPower>(choiceContext, Owner.Creature, 1m, Owner.Creature, this);

@@ -1,10 +1,3 @@
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models.Powers;
-using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Core;
 using Packmaster.Powers;
 
@@ -13,8 +6,6 @@ namespace Packmaster.Cards.Aggression;
 public sealed class Vindicate()
     : PackmasterCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "vindicate";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(7m, ValueProp.Move),
@@ -43,8 +34,6 @@ public sealed class Vindicate()
 public sealed class DarkLance()
     : PackmasterCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "dark_lance";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(11m, ValueProp.Move),
@@ -79,8 +68,6 @@ public sealed class DarkLance()
 public sealed class FuriousAssault()
     : PackmasterCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "furious_assault";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(2m, ValueProp.Move),
@@ -114,8 +101,6 @@ public sealed class FuriousAssault()
 public sealed class Slam()
     : PackmasterCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "slam";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(5m, ValueProp.Move)
@@ -146,8 +131,6 @@ public sealed class Slam()
 public sealed class Decapitate()
     : PackmasterCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "decapitate";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -191,8 +174,6 @@ public sealed class Decapitate()
 public sealed class TitansStrength()
     : PackmasterCard(2, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "titans_strength";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new BlockVar(14m, ValueProp.Move),
@@ -219,8 +200,6 @@ public sealed class TitansStrength()
 public sealed class Epiphany()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "epiphany";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new CardsVar(3)
@@ -253,8 +232,6 @@ public sealed class Epiphany()
 public sealed class InnerFury()
     : PackmasterCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "inner_fury";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new PowerVar<InnerFuryPower>(4m)
@@ -286,8 +263,6 @@ public sealed class InnerFury()
 public sealed class LunaticRage()
     : PackmasterCard(0, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "lunatic_rage";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -327,8 +302,6 @@ public sealed class LunaticRage()
 public sealed class Animosity()
     : PackmasterCard(2, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "animosity";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new PowerVar<AnimosityPower>(1m)

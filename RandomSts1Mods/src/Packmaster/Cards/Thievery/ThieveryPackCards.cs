@@ -1,12 +1,3 @@
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Creatures;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.Models.Powers;
-using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Potions;
 using Packmaster.Powers;
 
@@ -15,8 +6,6 @@ namespace Packmaster.Cards.Thievery;
 public sealed class DrainShield()
     : PackmasterCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "drain_shield";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(9m, ValueProp.Move)
@@ -49,8 +38,6 @@ public sealed class DrainShield()
 public sealed class FairTrade()
     : PackmasterCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "fair_trade";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(6m, ValueProp.Move),
@@ -89,8 +76,6 @@ public sealed class FairTrade()
 public sealed class Smokescreen()
     : PackmasterCard(1, CardType.Skill, CardRarity.Common, TargetType.AllEnemies)
 {
-    protected override string PortraitKey => "smokescreen";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new BlockVar(5m, ValueProp.Move),
@@ -133,8 +118,6 @@ public sealed class Smokescreen()
 public sealed class CunningPoison()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.AllEnemies)
 {
-    protected override string PortraitKey => "cunning_poison";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     public override bool CanBeGeneratedInCombat => false;
@@ -176,8 +159,6 @@ public sealed class CunningPoison()
 public sealed class Magnet()
     : PackmasterCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "magnet";
-
     public override TargetType TargetType => IsUpgraded ? TargetType.AllEnemies : TargetType.AnyEnemy;
 
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
@@ -220,8 +201,6 @@ public sealed class Magnet()
 public sealed class NullHammer()
     : PackmasterCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "null_hammer";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(13m, ValueProp.Move)
@@ -251,8 +230,6 @@ public sealed class NullHammer()
 public sealed class StrengthSap()
     : PackmasterCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "strength_sap";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new PowerVar<WeakPower>(1m),
@@ -312,8 +289,6 @@ public sealed class StrengthSap()
 public sealed class MindControl()
     : PackmasterCard(0, CardType.Skill, CardRarity.Rare, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "mind_control";
-
     protected override bool HasEnergyCostX => true;
 
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
@@ -347,8 +322,6 @@ public sealed class MindControl()
 public sealed class ThieveryMastery()
     : PackmasterCard(0, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "thievery_mastery";
-
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PowerCmd.Apply<ThieveryMasteryPower>(choiceContext, Owner.Creature, 1m, Owner.Creature, this);
@@ -363,8 +336,6 @@ public sealed class ThieveryMastery()
 public sealed class Witchcraft()
     : PackmasterCard(1, CardType.Skill, CardRarity.Rare, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "witchcraft";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     public override bool CanBeGeneratedInCombat => false;

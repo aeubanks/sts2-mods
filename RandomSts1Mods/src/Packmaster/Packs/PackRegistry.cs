@@ -1,5 +1,3 @@
-using MegaCrit.Sts2.Core.Models;
-
 namespace Packmaster.Packs;
 
 public static class PackRegistry

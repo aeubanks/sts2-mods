@@ -1,10 +1,6 @@
 using System.Runtime.CompilerServices;
 using BaseLib.Patches.Saves;
-using MegaCrit.Sts2.Core.Context;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Random;
-using MegaCrit.Sts2.Core.Runs;
 using Packmaster.Character;
 using Packmaster.Config;
 

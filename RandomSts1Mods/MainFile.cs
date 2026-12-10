@@ -39,6 +39,22 @@ public static class MainFile
         {
             Callable.From(() => MultiplayerAutoTestRunner.Start(mpRole)).CallDeferred();
         }
+        else if (System.Environment.GetEnvironmentVariable("ALL_AUTOTEST") == "1")
+        {
+            Callable.From(() =>
+            {
+                var combined = PackmasterAutoTestRunner.GetAllTests()
+                    .Select(t => ($"Packmaster/{t.Name}", t.Run))
+                    .Concat(DownfallAutoTestRunner.GetAllTests().Select(t => ($"Downfall/{t.Name}", t.Run)))
+                    .ToList();
+                _ = AutoTestHarness.RunSuiteAsync(
+                    "ALL_AUTOTEST_FILTER",
+                    "ALL_AUTOTEST_SHARD",
+                    combined,
+                    PackmasterAutoTestRunner.CleanupRun,
+                    perTestTimeoutSeconds: 45);
+            }).CallDeferred();
+        }
         else if (System.Environment.GetEnvironmentVariable("PACKMASTER_AUTOTEST") == "1")
         {
             Callable.From(PackmasterAutoTestRunner.Start).CallDeferred();

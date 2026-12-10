@@ -1,7 +1,6 @@
 using Downfall.Champ.Cards;
 using HarmonyLib;
 using MegaCrit.Sts2.Core.Commands.Builders;
-using MegaCrit.Sts2.Core.Models.Powers;
 
 namespace Downfall.Champ;
 

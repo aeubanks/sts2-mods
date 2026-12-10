@@ -1,12 +1,3 @@
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Powers;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models.Powers;
-using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Powers;
 
 namespace Packmaster.Cards.Arcana;
@@ -14,8 +5,6 @@ namespace Packmaster.Cards.Arcana;
 public sealed class TheFool()
     : PackmasterCard(0, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "the_fool";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Innate, CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -54,8 +43,6 @@ public sealed class TheFool()
 public sealed class Justice()
     : PackmasterCard(1, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override string PortraitKey => "justice";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new BlockVar(7m, ValueProp.Move)
@@ -82,8 +69,6 @@ public sealed class Justice()
 public sealed class TheHermit()
     : PackmasterCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "the_hermit";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -124,8 +109,6 @@ public sealed class TheHermit()
 public sealed class TheHangedMan()
     : PackmasterCard(0, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "the_hanged_man";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new PowerVar<HangedPower>(4m)
@@ -150,8 +133,6 @@ public sealed class TheHangedMan()
 public sealed class TheTower()
     : PackmasterCard(2, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "the_tower";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(18m, ValueProp.Move)
@@ -189,8 +170,6 @@ public sealed class TheTower()
 public sealed class Death()
     : PackmasterCard(0, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "death";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(6m, ValueProp.Move)
@@ -220,8 +199,6 @@ public sealed class Death()
 public sealed class Temperance()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "temperance";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
@@ -245,8 +222,6 @@ public sealed class Temperance()
 public sealed class TheHierophant()
     : PackmasterCard(1, CardType.Skill, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "the_hierophant";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -274,8 +249,6 @@ public sealed class TheHierophant()
 public sealed class TheSun()
     : PackmasterCard(3, CardType.Attack, CardRarity.Rare, TargetType.AllEnemies)
 {
-    protected override string PortraitKey => "the_sun";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -319,8 +292,6 @@ public sealed class TheSun()
 public sealed class TheChariot()
     : PackmasterCard(1, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "the_chariot";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new PowerVar<TheChariotPower>(4m)

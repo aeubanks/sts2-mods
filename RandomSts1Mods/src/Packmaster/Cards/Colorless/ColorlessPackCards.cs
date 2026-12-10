@@ -1,15 +1,4 @@
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Cards;
-using MegaCrit.Sts2.Core.Models.Powers;
-using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Core;
 using Packmaster.Powers;
 
@@ -18,8 +7,6 @@ namespace Packmaster.Cards.Colorless;
 public sealed class Manifest()
     : PackmasterCard(3, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "manifest";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(20m, ValueProp.Move)
@@ -65,8 +52,6 @@ public sealed class Manifest()
 public sealed class Bunker()
     : PackmasterCard(2, CardType.Skill, CardRarity.Common, TargetType.Self)
 {
-    protected override string PortraitKey => "bunker";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new BlockVar(14m, ValueProp.Move)
@@ -92,8 +77,6 @@ public sealed class Bunker()
 public sealed class GolfBall()
     : PackmasterCard(1, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy, showInCardLibrary: false), IColorlessCard
 {
-    protected override string PortraitKey => "golf_ball";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal, CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -123,8 +106,6 @@ public sealed class GolfBall()
 public sealed class Slapstick()
     : PackmasterCard(1, CardType.Attack, CardRarity.Common, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "slapstick";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(9m, ValueProp.Move)
@@ -168,8 +149,6 @@ public sealed class Slapstick()
 public sealed class AdventurersSword()
     : PackmasterCard(1, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "adventurers_sword";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new DamageVar(11m, ValueProp.Move),
@@ -222,8 +201,6 @@ public sealed class AdventurersSword()
 public sealed class Triforce()
     : PackmasterCard(1, CardType.Skill, CardRarity.Token, TargetType.Self, showInCardLibrary: false), IColorlessCard
 {
-    protected override string PortraitKey => "triforce";
-
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
     [
         HoverTipFactory.FromPower<StrengthPower>()
@@ -244,8 +221,6 @@ public sealed class Triforce()
 public sealed class Ghost()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.AnyEnemy)
 {
-    protected override string PortraitKey => "ghost";
-
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
         new PowerVar<GhostPower>(13m)
@@ -272,8 +247,6 @@ public sealed class LunchBox()
     : PackmasterCard(1, CardType.Skill, CardRarity.Uncommon, TargetType.Self)
 {
     private bool _pickupTriggered;
-
-    protected override string PortraitKey => "lunch_box";
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
@@ -304,8 +277,6 @@ public sealed class LunchBox()
 public sealed class ColorlessMastery()
     : PackmasterCard(1, CardType.Power, CardRarity.Uncommon, TargetType.Self)
 {
-    protected override string PortraitKey => "colorless_mastery";
-
     protected override IEnumerable<IHoverTip> ExtraHoverTips =>
     [
         HoverTipFactory.FromPower<StrengthPower>()
@@ -349,8 +320,6 @@ public sealed class ThePrism()
     : PackmasterCard(3, CardType.Attack, CardRarity.Rare, TargetType.RandomEnemy)
 {
     private bool _splitDone;
-
-    protected override string PortraitKey => "the_prism";
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
     [
@@ -413,8 +382,6 @@ public sealed class ThePrism()
 public sealed class PrismShard()
     : PackmasterCard(1, CardType.Attack, CardRarity.Token, TargetType.AnyEnemy, showInCardLibrary: false), IColorlessCard
 {
-    protected override string PortraitKey => "prism_shard";
-
     public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
     protected override IEnumerable<DynamicVar> CanonicalVars =>
@@ -456,8 +423,6 @@ public sealed class PrismShard()
 public sealed class RealityMaster()
     : PackmasterCard(1, CardType.Power, CardRarity.Rare, TargetType.Self)
 {
-    protected override string PortraitKey => "reality_master";
-
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await PowerCmd.Apply<RealityMasterPower>(choiceContext, Owner.Creature, 1m, Owner.Creature, this);

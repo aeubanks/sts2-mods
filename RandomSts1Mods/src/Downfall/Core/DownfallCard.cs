@@ -1,7 +1,3 @@
-using BaseLib.Abstracts;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Helpers;
-
 namespace Downfall.Core;
 
 // Shared card base across all Downfall characters — intentionally carries NO [Pool(...)] attribute.

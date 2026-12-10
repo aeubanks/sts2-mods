@@ -1,12 +1,5 @@
-using BaseLib.Utils;
 using Downfall.Awakened.Powers;
 using Downfall.Core;
-using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization;
 
 namespace Downfall.Awakened;
 

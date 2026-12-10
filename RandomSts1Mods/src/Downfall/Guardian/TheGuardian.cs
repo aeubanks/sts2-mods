@@ -3,7 +3,6 @@ using Downfall.Guardian.Cards;
 using Downfall.Guardian.Relics;
 using Godot;
 using MegaCrit.Sts2.Core.Entities.Characters;
-using MegaCrit.Sts2.Core.Models;
 
 namespace Downfall.Guardian;
 

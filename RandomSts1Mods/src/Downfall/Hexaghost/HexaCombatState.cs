@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using Downfall.Hexaghost.Orbs;
-using MegaCrit.Sts2.Core.Combat;
 
 namespace Downfall.Hexaghost;
 

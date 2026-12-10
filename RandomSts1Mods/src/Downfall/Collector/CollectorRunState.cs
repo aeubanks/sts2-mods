@@ -1,7 +1,5 @@
 using System.Runtime.CompilerServices;
 using Downfall.Collector.Relics;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Models;
 
 namespace Downfall.Collector;
 

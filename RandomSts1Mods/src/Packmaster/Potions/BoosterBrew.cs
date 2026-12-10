@@ -1,10 +1,3 @@
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Creatures;
-using MegaCrit.Sts2.Core.Entities.Potions;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models;
 using Packmaster.Character;
 using Packmaster.Packs;
 
@@ -13,8 +6,6 @@ namespace Packmaster.Potions;
 public sealed class BoosterBrew : PackmasterPotion
 {
     private const int PackChoiceCount = 3;
-
-    protected override string IconKey => "booster_brew";
 
     public override PotionRarity Rarity => PotionRarity.Uncommon;
     public override PotionUsage Usage => PotionUsage.CombatOnly;

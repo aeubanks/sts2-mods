@@ -2,12 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Downfall.Core;
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.HoverTips;
-using MegaCrit.Sts2.Core.Localization;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Orbs;
-using MegaCrit.Sts2.Core.Models.Powers;
 using Packmaster.Cards.Claw;
 using Packmaster.Cards.Creativity;
 using Packmaster.Cards.Farmer;
@@ -34,13 +29,177 @@ public static class PackmasterHoverTipResolver
 {
     private static readonly Regex GoldTagRegex = new(@"\[gold\]([^\[]+?)\[/gold\]", RegexOptions.Compiled);
     private static readonly Regex TemplateBlockRegex = new(@"\{[^{}]*\}", RegexOptions.Compiled);
-
     private static readonly ConcurrentDictionary<Type, IHoverTip[]> Cache = new();
 
-    private static HoverTip KeywordTip(string keyPrefix) =>
-        new(
+    private static Func<PackmasterCard, IHoverTip[]> Orb<T>() where T : OrbModel =>
+        _ => [HoverTipFactory.FromOrb<T>()];
+
+    private static Func<PackmasterCard, IHoverTip[]> Pow<T>() where T : PowerModel =>
+        _ => [HoverTipFactory.FromPower<T>()];
+
+    private static Func<PackmasterCard, IHoverTip[]> StaticTip(StaticHoverTip tip) =>
+        _ => [HoverTipFactory.Static(tip)];
+
+    private static Func<PackmasterCard, IHoverTip[]> CardKw(CardKeyword kw) =>
+        _ => [HoverTipFactory.FromKeyword(kw)];
+
+    private static Func<PackmasterCard, IHoverTip[]> Kw(string keyPrefix) =>
+        _ => [new HoverTip(
             new LocString("gameplay_ui", $"PACKMASTER-{keyPrefix}_KEYWORD.title"),
-            new LocString("gameplay_ui", $"PACKMASTER-{keyPrefix}_KEYWORD.description"));
+            new LocString("gameplay_ui", $"PACKMASTER-{keyPrefix}_KEYWORD.description"))];
+
+    private static Func<PackmasterCard, IHoverTip[]> CardTip<T>() where T : CardModel =>
+        self => self is T ? [] : [HoverTipFactory.FromCard<T>()];
+
+    private static readonly Dictionary<string, Func<PackmasterCard, IHoverTip[]>> TermMap = BuildTermMap();
+
+    private static readonly (string Name, Func<IHoverTip[]> Tips)[] PlainWeaponOrbMentions =
+    [
+        ("Cat O' Nine Tails", () => [HoverTipFactory.FromOrb<CatONineTailsOrb>()]),
+        ("Powder Keg", () => [HoverTipFactory.FromOrb<PowderKegOrb>()]),
+        ("Reaper's Scythe", () => [HoverTipFactory.FromOrb<ReapersScytheOrb>(), HoverTipFactory.FromPower<ReapersMarkPower>()]),
+        ("Sword of Fire", () => [HoverTipFactory.FromOrb<SwordOfFireOrb>()]),
+        ("Sword of Wisdom", () => [HoverTipFactory.FromOrb<SwordOfWisdomOrb>()]),
+        ("Sword of Chaos", () => [HoverTipFactory.FromOrb<SwordOfChaosOrb>()]),
+    ];
+
+    private static Dictionary<string, Func<PackmasterCard, IHoverTip[]>> BuildTermMap()
+    {
+        var m = new Dictionary<string, Func<PackmasterCard, IHoverTip[]>>(StringComparer.OrdinalIgnoreCase);
+        void Add(Func<PackmasterCard, IHoverTip[]> factory, params string[] names)
+        {
+            foreach (var n in names) m[n] = factory;
+        }
+
+        // Packmaster Orbs (with their referenced powers/cards)
+        Add(_ => [HoverTipFactory.FromOrb<OblivionOrb>(), HoverTipFactory.FromPower<RuinPower>()], "oblivion");
+        Add(_ => [HoverTipFactory.FromOrb<FireSpiritOrb>(), HoverTipFactory.FromPower<IgnitePower>(), HoverTipFactory.FromPower<FocusPower>()], "fire spirit");
+        Add(_ => [HoverTipFactory.FromOrb<LeprechaunOrb>(), HoverTipFactory.FromPower<JinxPower>()], "leprechaun");
+        Add(_ => [HoverTipFactory.FromOrb<PorcupineOrb>(), HoverTipFactory.FromCard<Quill>(), HoverTipFactory.FromPower<ThornsPower>()], "porcupine");
+        Add(_ => [HoverTipFactory.FromOrb<LightOrb>(), HoverTipFactory.FromPower<ConfessionPower>()], "light");
+        Add(Orb<LouseOrb>(), "rainbow louse");
+        Add(Orb<PandaOrb>(), "panda", "pandas");
+        Add(Orb<SwarmOfBeesOrb>(), "swarm of bees");
+        Add(Orb<WolfOrb>(), "wolf");
+        Add(Orb<WanderbotOrb>(), "wanderbot");
+        Add(Orb<CutlassOrb>(), "cutlass");
+
+        // Vanilla Orbs
+        Add(Orb<LightningOrb>(), "lightning");
+        Add(Orb<FrostOrb>(), "frost");
+        Add(Orb<DarkOrb>(), "dark");
+        Add(Orb<PlasmaOrb>(), "plasma");
+
+        // Packmaster Powers
+        Add(Pow<FalloutPower>(), "fallout");
+        Add(Pow<IgnitePower>(), "ignite");
+        Add(Pow<FrostbitePower>(), "frostbite");
+        Add(Pow<RuinPower>(), "ruin");
+        Add(Pow<JinxPower>(), "jinx");
+        Add(Pow<PenancePower>(), "penance");
+        Add(Pow<ConfessionPower>(), "confession");
+        Add(Pow<AggressionStancePower>(), "aggression");
+        Add(Pow<DistortionPower>(), "distortion");
+        Add(Pow<RuePower>(), "rue");
+        Add(Pow<ChargeUpPower>(), "charge up", "charge-up");
+        Add(Pow<InspirationPower>(), "inspiration");
+        Add(Pow<RendPower>(), "rend");
+        Add(Pow<HuntersMarkPower>(), "hunted");
+        Add(Pow<ReapersMarkPower>(), "reaper's mark");
+        Add(Pow<DuplicationPackmasterPower>(), "duplication", "duplicate");
+        Add(Pow<DicePower>(), "dice", "d6", "d8", "d20");
+        Add(Pow<AdvantagePower>(), "advantage");
+        Add(Pow<JailPower>(), "jail");
+        Add(Pow<DownfallTempHpPower>(), "temp hp", "temporary hp");
+        Add(Pow<EnragePowerPlayer>(), "enraged");
+        Add(Pow<MhInvinciblePower>(), "invincible");
+        Add(Pow<LuciferiumAddictionPower>(), "addiction");
+        Add(Pow<PmMarkPower>(), "mark");
+
+        // Vanilla Powers
+        Add(Pow<StrengthPower>(), "strength");
+        Add(Pow<DexterityPower>(), "dexterity");
+        Add(Pow<FocusPower>(), "focus");
+        Add(Pow<WeakPower>(), "weak");
+        Add(Pow<VulnerablePower>(), "vulnerable");
+        Add(Pow<PoisonPower>(), "poison", "poisoned");
+        Add(Pow<PlatingPower>(), "plating");
+        Add(Pow<ThornsPower>(), "thorns");
+        Add(Pow<ArtifactPower>(), "artifact");
+        Add(Pow<IntangiblePower>(), "intangible");
+        Add(Pow<VigorPower>(), "vigor");
+        Add(Pow<RitualPower>(), "ritual");
+        Add(Pow<SlowPower>(), "slow");
+        Add(Pow<TheBombPower>(), "the bomb");
+        Add(Pow<FrailPower>(), "frail");
+        Add(Pow<RegenPower>(), "regen");
+        Add(Pow<BlurPower>(), "blur");
+        Add(Pow<BufferPower>(), "buffer");
+        Add(Pow<ReboundPower>(), "rebound");
+        Add(Pow<DoomPower>(), "doom");
+
+        // Vanilla Static & Keyword Tips
+        Add(StaticTip(StaticHoverTip.Block), "block");
+        Add(StaticTip(StaticHoverTip.Channeling), "channel");
+        Add(StaticTip(StaticHoverTip.Evoke), "evoke");
+        Add(StaticTip(StaticHoverTip.Fatal), "fatal");
+        Add(CardKw(CardKeyword.Exhaust), "exhaust", "exhausts", "exhausted");
+        Add(CardKw(CardKeyword.Ethereal), "ethereal");
+        Add(CardKw(CardKeyword.Retain), "retain", "retained");
+        Add(CardKw(CardKeyword.Innate), "innate");
+        Add(CardKw(CardKeyword.Unplayable), "unplayable");
+
+        // Packmaster Custom Keyword Tips
+        Add(Kw("BOUNTY"), "bounty");
+        Add(Kw("ECHO"), "echo");
+        Add(Kw("FLOW"), "flow");
+        Add(Kw("SCRY"), "scry");
+        Add(Kw("SHARPEN"), "sharpen");
+        Add(Kw("AMPLIFY"), "amplify", "amplified");
+        Add(Kw("MODIFY"), "modify", "modified");
+        Add(Kw("GEM"), "gem", "gem (2 uses)");
+        Add(Kw("TRANSMUTE"), "transmute", "transmuted");
+        Add(Kw("MUTABLE"), "mutable");
+        Add(Kw("RIPPABLE"), "rippable");
+        Add(Kw("OCCULT"), "occult");
+        Add(Kw("LOCKING"), "locking", "locked");
+        Add(Kw("WEAPON"), "weapon", "weapons");
+        Add(Kw("SYNERGY"), "synergy");
+        Add(Kw("ON_FIRE"), "on fire");
+        Add(Kw("ABSORB"), "absorb");
+        Add(Kw("NONLETHAL"), "nonlethal");
+        Add(Kw("STARTUP"), "startup");
+        Add(Kw("UNNATE"), "unnate");
+        Add(Kw("MEGATHERAL"), "megathereal");
+        Add(Kw("ODD"), "odd");
+        Add(Kw("EVEN"), "even");
+        Add(Kw("FIRST"), "first");
+
+        // Token / Generated Card Previews
+        Add(CardTip<GhostClaw>(), "ghost claw", "ghost claws");
+        Add(CardTip<Cannonball>(), "cannonball", "cannonballs");
+        Add(CardTip<Fertilizer>(), "fertilizer");
+        Add(CardTip<Miracle>(), "miracle");
+        Add(CardTip<PmSmite>(), "smite");
+        Add(CardTip<PmSafety>(), "safety");
+        Add(CardTip<Imp>(), "imp", "imps");
+        Add(CardTip<Quill>(), "quill", "quills");
+        Add(CardTip<Stick>(), "stick");
+        Add(CardTip<Weight>(), "weight", "weights");
+        Add(CardTip<Food>(), "food");
+        Add(CardTip<RipArtCard>(), "art", "art card");
+        Add(CardTip<CoreBlinder>(), "core blinder");
+        Add(CardTip<CoreBlaster>(), "core blaster");
+        Add(CardTip<Despair>(), "despair");
+        Add(CardTip<VanillaCards.Dazed>(), "dazed");
+        Add(CardTip<VanillaCards.Wound>(), "wound", "wounds");
+        Add(CardTip<VanillaCards.Burn>(), "burn", "burns");
+        Add(CardTip<VanillaCards.Slimed>(), "slimed");
+        Add(CardTip<VanillaCards.Void>(), "void");
+        Add(CardTip<VanillaCards.Shiv>(), "shiv", "shivs");
+
+        return m;
+    }
 
     public static IHoverTip[] GetResolvedTips(PackmasterCard card) =>
         Cache.GetOrAdd(card.GetType(), _ => ResolveForCard(card));
@@ -63,460 +222,35 @@ public static class PackmasterHoverTipResolver
             if (cleaned.Length == 0 || !seenTerms.Add(cleaned))
                 continue;
 
-            AddTipsForTerm(cleaned, card, tips);
+            if (cleaned.StartsWith("Persist", StringComparison.OrdinalIgnoreCase))
+                tips.AddRange(Kw("PERSIST")(card));
+            else if (TermMap.TryGetValue(cleaned, out var factory))
+                tips.AddRange(factory(card));
         }
 
-        // Also match Weapon Orb names that may appear in plain text without [gold] tags.
-        CheckPlainWeaponOrbMentions(raw, tips);
+        foreach (var (name, factory) in PlainWeaponOrbMentions)
+        {
+            if (raw.Contains(name, StringComparison.OrdinalIgnoreCase))
+                tips.AddRange(factory());
+        }
 
-        if (tips.Count == 0)
-            return [];
-
-        return IHoverTip.RemoveDupes(tips).ToArray();
+        return tips.Count == 0 ? [] : IHoverTip.RemoveDupes(tips).ToArray();
     }
 
     private static string NormalizeTerm(string raw)
     {
-        // Strip SmartFormat blocks like {IfUpgraded:show:+|} or {Cards:plural:Wound|Wounds}
         string s = TemplateBlockRegex.Replace(raw, match =>
         {
             string inner = match.Value;
             int pluralIdx = inner.IndexOf(":plural:", StringComparison.OrdinalIgnoreCase);
-            if (pluralIdx >= 0)
-            {
-                string rest = inner[(pluralIdx + ":plural:".Length)..^1];
-                int pipe = rest.IndexOf('|');
-                return pipe >= 0 ? rest[..pipe] : rest;
-            }
-            return string.Empty;
+            if (pluralIdx < 0)
+                return string.Empty;
+            string rest = inner[(pluralIdx + ":plural:".Length)..^1];
+            int pipe = rest.IndexOf('|');
+            return pipe >= 0 ? rest[..pipe] : rest;
         });
 
         return s.Trim().TrimEnd(':', '.', ',');
-    }
-
-    private static void CheckPlainWeaponOrbMentions(string raw, List<IHoverTip> tips)
-    {
-        if (raw.Contains("Cat O' Nine Tails", StringComparison.OrdinalIgnoreCase))
-            tips.Add(HoverTipFactory.FromOrb<CatONineTailsOrb>());
-        if (raw.Contains("Powder Keg", StringComparison.OrdinalIgnoreCase))
-            tips.Add(HoverTipFactory.FromOrb<PowderKegOrb>());
-        if (raw.Contains("Reaper's Scythe", StringComparison.OrdinalIgnoreCase))
-        {
-            tips.Add(HoverTipFactory.FromOrb<ReapersScytheOrb>());
-            tips.Add(HoverTipFactory.FromPower<ReapersMarkPower>());
-        }
-        if (raw.Contains("Sword of Fire", StringComparison.OrdinalIgnoreCase))
-            tips.Add(HoverTipFactory.FromOrb<SwordOfFireOrb>());
-        if (raw.Contains("Sword of Wisdom", StringComparison.OrdinalIgnoreCase))
-            tips.Add(HoverTipFactory.FromOrb<SwordOfWisdomOrb>());
-        if (raw.Contains("Sword of Chaos", StringComparison.OrdinalIgnoreCase))
-            tips.Add(HoverTipFactory.FromOrb<SwordOfChaosOrb>());
-    }
-
-    private static void AddTipsForTerm(string term, PackmasterCard self, List<IHoverTip> tips)
-    {
-        // Normalize trailing numbers for terms like "Persist 2" / "Persist 3"
-        if (term.StartsWith("Persist", StringComparison.OrdinalIgnoreCase))
-        {
-            tips.Add(KeywordTip("PERSIST"));
-            return;
-        }
-
-        switch (term.ToLowerInvariant())
-        {
-            // ---- Packmaster Orbs ----
-            case "oblivion":
-                tips.Add(HoverTipFactory.FromOrb<OblivionOrb>());
-                tips.Add(HoverTipFactory.FromPower<RuinPower>());
-                break;
-            case "fire spirit":
-                tips.Add(HoverTipFactory.FromOrb<FireSpiritOrb>());
-                tips.Add(HoverTipFactory.FromPower<IgnitePower>());
-                tips.Add(HoverTipFactory.FromPower<FocusPower>());
-                break;
-            case "leprechaun":
-                tips.Add(HoverTipFactory.FromOrb<LeprechaunOrb>());
-                tips.Add(HoverTipFactory.FromPower<JinxPower>());
-                break;
-            case "rainbow louse":
-                tips.Add(HoverTipFactory.FromOrb<LouseOrb>());
-                break;
-            case "panda":
-            case "pandas":
-                tips.Add(HoverTipFactory.FromOrb<PandaOrb>());
-                break;
-            case "porcupine":
-                tips.Add(HoverTipFactory.FromOrb<PorcupineOrb>());
-                tips.Add(HoverTipFactory.FromCard<Quill>());
-                tips.Add(HoverTipFactory.FromPower<ThornsPower>());
-                break;
-            case "swarm of bees":
-                tips.Add(HoverTipFactory.FromOrb<SwarmOfBeesOrb>());
-                break;
-            case "wolf":
-                tips.Add(HoverTipFactory.FromOrb<WolfOrb>());
-                break;
-            case "light":
-                tips.Add(HoverTipFactory.FromOrb<LightOrb>());
-                tips.Add(HoverTipFactory.FromPower<ConfessionPower>());
-                break;
-            case "wanderbot":
-                tips.Add(HoverTipFactory.FromOrb<WanderbotOrb>());
-                break;
-            case "cutlass":
-                tips.Add(HoverTipFactory.FromOrb<CutlassOrb>());
-                break;
-
-            // ---- Vanilla Orbs ----
-            case "lightning":
-                tips.Add(HoverTipFactory.FromOrb<LightningOrb>());
-                break;
-            case "frost":
-                tips.Add(HoverTipFactory.FromOrb<FrostOrb>());
-                break;
-            case "dark":
-                tips.Add(HoverTipFactory.FromOrb<DarkOrb>());
-                break;
-            case "plasma":
-                tips.Add(HoverTipFactory.FromOrb<PlasmaOrb>());
-                break;
-
-            // ---- Packmaster Powers ----
-            case "fallout":
-                tips.Add(HoverTipFactory.FromPower<FalloutPower>());
-                break;
-            case "ignite":
-                tips.Add(HoverTipFactory.FromPower<IgnitePower>());
-                break;
-            case "frostbite":
-                tips.Add(HoverTipFactory.FromPower<FrostbitePower>());
-                break;
-            case "ruin":
-                tips.Add(HoverTipFactory.FromPower<RuinPower>());
-                break;
-            case "jinx":
-                tips.Add(HoverTipFactory.FromPower<JinxPower>());
-                break;
-            case "penance":
-                tips.Add(HoverTipFactory.FromPower<PenancePower>());
-                break;
-            case "confession":
-                tips.Add(HoverTipFactory.FromPower<ConfessionPower>());
-                break;
-            case "aggression":
-                tips.Add(HoverTipFactory.FromPower<AggressionStancePower>());
-                break;
-            case "distortion":
-                tips.Add(HoverTipFactory.FromPower<DistortionPower>());
-                break;
-            case "rue":
-                tips.Add(HoverTipFactory.FromPower<RuePower>());
-                break;
-            case "charge up":
-            case "charge-up":
-                tips.Add(HoverTipFactory.FromPower<ChargeUpPower>());
-                break;
-            case "inspiration":
-                tips.Add(HoverTipFactory.FromPower<InspirationPower>());
-                break;
-            case "rend":
-                tips.Add(HoverTipFactory.FromPower<RendPower>());
-                break;
-            case "hunted":
-                tips.Add(HoverTipFactory.FromPower<HuntersMarkPower>());
-                break;
-            case "reaper's mark":
-                tips.Add(HoverTipFactory.FromPower<ReapersMarkPower>());
-                break;
-            case "duplication":
-            case "duplicate":
-                tips.Add(HoverTipFactory.FromPower<DuplicationPackmasterPower>());
-                break;
-            case "dice":
-            case "d6":
-            case "d8":
-            case "d20":
-                tips.Add(HoverTipFactory.FromPower<DicePower>());
-                break;
-            case "advantage":
-                tips.Add(HoverTipFactory.FromPower<AdvantagePower>());
-                break;
-            case "jail":
-                tips.Add(HoverTipFactory.FromPower<JailPower>());
-                break;
-            case "temp hp":
-            case "temporary hp":
-                tips.Add(HoverTipFactory.FromPower<DownfallTempHpPower>());
-                break;
-            case "enraged":
-                tips.Add(HoverTipFactory.FromPower<EnragePowerPlayer>());
-                break;
-            case "invincible":
-                tips.Add(HoverTipFactory.FromPower<MhInvinciblePower>());
-                break;
-            case "addiction":
-                tips.Add(HoverTipFactory.FromPower<LuciferiumAddictionPower>());
-                break;
-            case "mark":
-                tips.Add(HoverTipFactory.FromPower<PmMarkPower>());
-                break;
-
-            // ---- Vanilla Powers ----
-            case "strength":
-                tips.Add(HoverTipFactory.FromPower<StrengthPower>());
-                break;
-            case "dexterity":
-                tips.Add(HoverTipFactory.FromPower<DexterityPower>());
-                break;
-            case "focus":
-                tips.Add(HoverTipFactory.FromPower<FocusPower>());
-                break;
-            case "weak":
-                tips.Add(HoverTipFactory.FromPower<WeakPower>());
-                break;
-            case "vulnerable":
-                tips.Add(HoverTipFactory.FromPower<VulnerablePower>());
-                break;
-            case "poison":
-            case "poisoned":
-                tips.Add(HoverTipFactory.FromPower<PoisonPower>());
-                break;
-            case "plating":
-                tips.Add(HoverTipFactory.FromPower<PlatingPower>());
-                break;
-            case "thorns":
-                tips.Add(HoverTipFactory.FromPower<ThornsPower>());
-                break;
-            case "artifact":
-                tips.Add(HoverTipFactory.FromPower<ArtifactPower>());
-                break;
-            case "intangible":
-                tips.Add(HoverTipFactory.FromPower<IntangiblePower>());
-                break;
-            case "vigor":
-                tips.Add(HoverTipFactory.FromPower<VigorPower>());
-                break;
-            case "ritual":
-                tips.Add(HoverTipFactory.FromPower<RitualPower>());
-                break;
-            case "slow":
-                tips.Add(HoverTipFactory.FromPower<SlowPower>());
-                break;
-            case "the bomb":
-                tips.Add(HoverTipFactory.FromPower<TheBombPower>());
-                break;
-            case "frail":
-                tips.Add(HoverTipFactory.FromPower<FrailPower>());
-                break;
-            case "regen":
-                tips.Add(HoverTipFactory.FromPower<RegenPower>());
-                break;
-            case "blur":
-                tips.Add(HoverTipFactory.FromPower<BlurPower>());
-                break;
-            case "buffer":
-                tips.Add(HoverTipFactory.FromPower<BufferPower>());
-                break;
-            case "rebound":
-                tips.Add(HoverTipFactory.FromPower<ReboundPower>());
-                break;
-            case "doom":
-                tips.Add(HoverTipFactory.FromPower<DoomPower>());
-                break;
-
-            // ---- Vanilla Static & Keyword Tips ----
-            case "block":
-                tips.Add(HoverTipFactory.Static(StaticHoverTip.Block));
-                break;
-            case "channel":
-                tips.Add(HoverTipFactory.Static(StaticHoverTip.Channeling));
-                break;
-            case "evoke":
-                tips.Add(HoverTipFactory.Static(StaticHoverTip.Evoke));
-                break;
-            case "fatal":
-                tips.Add(HoverTipFactory.Static(StaticHoverTip.Fatal));
-                break;
-            case "exhaust":
-            case "exhausts":
-            case "exhausted":
-                tips.Add(HoverTipFactory.FromKeyword(CardKeyword.Exhaust));
-                break;
-            case "ethereal":
-                tips.Add(HoverTipFactory.FromKeyword(CardKeyword.Ethereal));
-                break;
-            case "retain":
-            case "retained":
-                tips.Add(HoverTipFactory.FromKeyword(CardKeyword.Retain));
-                break;
-            case "innate":
-                tips.Add(HoverTipFactory.FromKeyword(CardKeyword.Innate));
-                break;
-            case "unplayable":
-                tips.Add(HoverTipFactory.FromKeyword(CardKeyword.Unplayable));
-                break;
-
-            // ---- Packmaster Custom Keyword Tips ----
-            case "bounty":
-                tips.Add(KeywordTip("BOUNTY"));
-                break;
-            case "echo":
-                tips.Add(KeywordTip("ECHO"));
-                break;
-            case "flow":
-                tips.Add(KeywordTip("FLOW"));
-                break;
-            case "scry":
-                tips.Add(KeywordTip("SCRY"));
-                break;
-            case "sharpen":
-                tips.Add(KeywordTip("SHARPEN"));
-                break;
-            case "amplify":
-            case "amplified":
-                tips.Add(KeywordTip("AMPLIFY"));
-                break;
-            case "modify":
-            case "modified":
-                tips.Add(KeywordTip("MODIFY"));
-                break;
-            case "gem":
-            case "gem (2 uses)":
-                tips.Add(KeywordTip("GEM"));
-                break;
-            case "transmute":
-            case "transmuted":
-                tips.Add(KeywordTip("TRANSMUTE"));
-                break;
-            case "mutable":
-                tips.Add(KeywordTip("MUTABLE"));
-                break;
-            case "rippable":
-                tips.Add(KeywordTip("RIPPABLE"));
-                break;
-            case "occult":
-                tips.Add(KeywordTip("OCCULT"));
-                break;
-            case "locking":
-            case "locked":
-                tips.Add(KeywordTip("LOCKING"));
-                break;
-            case "weapon":
-            case "weapons":
-                tips.Add(KeywordTip("WEAPON"));
-                break;
-            case "synergy":
-                tips.Add(KeywordTip("SYNERGY"));
-                break;
-            case "on fire":
-                tips.Add(KeywordTip("ON_FIRE"));
-                break;
-            case "absorb":
-                tips.Add(KeywordTip("ABSORB"));
-                break;
-            case "nonlethal":
-                tips.Add(KeywordTip("NONLETHAL"));
-                break;
-            case "startup":
-                tips.Add(KeywordTip("STARTUP"));
-                break;
-            case "unnate":
-                tips.Add(KeywordTip("UNNATE"));
-                break;
-            case "megathereal":
-                tips.Add(KeywordTip("MEGATHERAL"));
-                break;
-            case "odd":
-                tips.Add(KeywordTip("ODD"));
-                break;
-            case "even":
-                tips.Add(KeywordTip("EVEN"));
-                break;
-            case "first":
-                tips.Add(KeywordTip("FIRST"));
-                break;
-
-            // ---- Token / Generated Card Previews (skip self-reference) ----
-            case "ghost claw":
-            case "ghost claws":
-                AddCardTip<GhostClaw>(self, tips);
-                break;
-            case "cannonball":
-            case "cannonballs":
-                AddCardTip<Cannonball>(self, tips);
-                break;
-            case "fertilizer":
-                AddCardTip<Fertilizer>(self, tips);
-                break;
-            case "miracle":
-                AddCardTip<Miracle>(self, tips);
-                break;
-            case "smite":
-                AddCardTip<PmSmite>(self, tips);
-                break;
-            case "safety":
-                AddCardTip<PmSafety>(self, tips);
-                break;
-            case "imp":
-            case "imps":
-                AddCardTip<Imp>(self, tips);
-                break;
-            case "quill":
-            case "quills":
-                AddCardTip<Quill>(self, tips);
-                break;
-            case "stick":
-                AddCardTip<Stick>(self, tips);
-                break;
-            case "weight":
-            case "weights":
-                AddCardTip<Weight>(self, tips);
-                break;
-            case "food":
-                AddCardTip<Food>(self, tips);
-                break;
-            case "art":
-            case "art card":
-                AddCardTip<RipArtCard>(self, tips);
-                break;
-            case "core blinder":
-                AddCardTip<CoreBlinder>(self, tips);
-                break;
-            case "core blaster":
-                AddCardTip<CoreBlaster>(self, tips);
-                break;
-            case "despair":
-                AddCardTip<Despair>(self, tips);
-                break;
-            case "dazed":
-                AddCardTip<VanillaCards.Dazed>(self, tips);
-                break;
-            case "wound":
-            case "wounds":
-                AddCardTip<VanillaCards.Wound>(self, tips);
-                break;
-            case "burn":
-            case "burns":
-                AddCardTip<VanillaCards.Burn>(self, tips);
-                break;
-            case "slimed":
-                AddCardTip<VanillaCards.Slimed>(self, tips);
-                break;
-            case "void":
-                AddCardTip<VanillaCards.Void>(self, tips);
-                break;
-            case "shiv":
-            case "shivs":
-                AddCardTip<VanillaCards.Shiv>(self, tips);
-                break;
-        }
-    }
-
-    private static void AddCardTip<T>(PackmasterCard self, List<IHoverTip> tips) where T : CardModel
-    {
-        if (self is T)
-            return;
-        tips.Add(HoverTipFactory.FromCard<T>());
     }
 }
 

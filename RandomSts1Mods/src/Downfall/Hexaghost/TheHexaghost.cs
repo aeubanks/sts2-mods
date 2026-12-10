@@ -3,7 +3,6 @@ using Downfall.Hexaghost.Cards;
 using Downfall.Hexaghost.Relics;
 using Godot;
 using MegaCrit.Sts2.Core.Entities.Characters;
-using MegaCrit.Sts2.Core.Models;
 
 namespace Downfall.Hexaghost;
 

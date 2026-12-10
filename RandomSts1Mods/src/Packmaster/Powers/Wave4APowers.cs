@@ -1,15 +1,4 @@
-using MegaCrit.Sts2.Core.Combat;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Creatures;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Entities.Powers;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Localization.DynamicVars;
-using MegaCrit.Sts2.Core.Models;
 using MegaCrit.Sts2.Core.Models.Orbs;
-using MegaCrit.Sts2.Core.Models.Powers;
-using MegaCrit.Sts2.Core.ValueProps;
 using Packmaster.Cards.DimensionGate;
 using Packmaster.Core;
 using Packmaster.Packs;
@@ -22,7 +11,6 @@ namespace Packmaster.Powers;
 
 public sealed class SchemeNextTurnPower : PackmasterPower
 {
-    protected override string IconKey => "scheme_next_turn_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -43,7 +31,6 @@ public sealed class SchemeNextTurnPower : PackmasterPower
 
 public sealed class SchemePower : PackmasterPower
 {
-    protected override string IconKey => "scheme_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -85,7 +72,6 @@ public sealed class SchemePower : PackmasterPower
 
 public sealed class TomeOfIntellectPower : PackmasterPower
 {
-    protected override string IconKey => "tome_of_intellect_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -109,7 +95,6 @@ public sealed class TomeOfIntellectPower : PackmasterPower
 
 public sealed class MindOverMatterPower : PackmasterPower
 {
-    protected override string IconKey => "mind_over_matter_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -125,7 +110,6 @@ public sealed class MindOverMatterPower : PackmasterPower
 
 public sealed class ThoughtweavingPower : PackmasterPower
 {
-    protected override string IconKey => "thoughtweaving_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -181,7 +165,6 @@ public sealed class ThoughtweavingPower : PackmasterPower
 
 public sealed class CozyChairPower : PackmasterPower
 {
-    protected override string IconKey => "cozy_chair_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -195,7 +178,6 @@ public sealed class CozyChairPower : PackmasterPower
 
 public sealed class FrostprimePower : PackmasterPower
 {
-    protected override string IconKey => "frostprime_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -220,7 +202,6 @@ public sealed class FrostprimePower : PackmasterPower
 
 public sealed class HuttsGambleEnergyPower : PackmasterPower
 {
-    protected override string IconKey => "hutts_gamble_energy_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -256,7 +237,6 @@ public sealed class HuttsGambleEnergyPower : PackmasterPower
 
 public sealed class HuttsGambleDrawPower : PackmasterPower
 {
-    protected override string IconKey => "hutts_gamble_draw_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -292,7 +272,6 @@ public sealed class HuttsGambleDrawPower : PackmasterPower
 
 public sealed class RetromationPower : PackmasterPower
 {
-    protected override string IconKey => "retromation_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -379,7 +358,6 @@ public static class MonsterHunterHelper
 
 public sealed class HuntersMarkPower : PackmasterPower
 {
-    protected override string IconKey => "hunters_mark_power";
     public override PowerType Type => PowerType.Debuff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -428,7 +406,6 @@ public sealed class HuntersMarkPower : PackmasterPower
 
 public sealed class NotHuntedPower : PackmasterPower
 {
-    protected override string IconKey => "not_hunted_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -458,7 +435,6 @@ public sealed class NotHuntedPower : PackmasterPower
 
 public sealed class PerfectGuardPower : PackmasterPower
 {
-    protected override string IconKey => "perfect_guard_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -493,7 +469,6 @@ public sealed class PerfectGuardPower : PackmasterPower
 
 public sealed class EnragePowerPlayer : PackmasterPower
 {
-    protected override string IconKey => "enrage_power_player";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -515,7 +490,6 @@ public sealed class EnragePowerPlayer : PackmasterPower
 
 public sealed class DelayedDamagePower : PackmasterPower
 {
-    protected override string IconKey => "delayed_damage_power";
     public override PowerType Type => PowerType.Debuff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -549,7 +523,6 @@ public sealed class DelayedDamagePower : PackmasterPower
 
 public sealed class TimePiecePower : PackmasterPower
 {
-    protected override string IconKey => "time_piece_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -572,7 +545,6 @@ public sealed class TimePiecePower : PackmasterPower
 
 public sealed class MhInvinciblePower : PackmasterPower
 {
-    protected override string IconKey => "mh_invincible_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 
@@ -606,7 +578,6 @@ public sealed class MhInvinciblePower : PackmasterPower
 
 public sealed class GuardianShieldPower : PackmasterPower
 {
-    protected override string IconKey => "guardian_shield_power";
     public override PowerType Type => PowerType.Buff;
     public override PowerStackType StackType => PowerStackType.Counter;
 

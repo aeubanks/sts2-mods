@@ -1,6 +1,3 @@
-using BaseLib.Abstracts;
-using MegaCrit.Sts2.Core.Helpers;
-
 namespace Downfall.Core;
 
 // Shared relic base across all Downfall characters — intentionally carries NO [Pool(...)] attribute.

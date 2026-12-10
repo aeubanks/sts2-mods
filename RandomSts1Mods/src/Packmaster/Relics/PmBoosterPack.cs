@@ -1,11 +1,3 @@
-using MegaCrit.Sts2.Core.CardSelection;
-using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.Entities.Players;
-using MegaCrit.Sts2.Core.Entities.Relics;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
-using MegaCrit.Sts2.Core.Localization;
-using MegaCrit.Sts2.Core.Models;
 using Packmaster.Character;
 using Packmaster.Config;
 using Packmaster.Packs;
@@ -57,8 +49,6 @@ internal static class PackRelicHelper
 
 public sealed class PmBoosterPack : PackmasterRelic
 {
-    protected override string IconKey => "pm_booster_pack";
-
     public override RelicRarity Rarity => RelicRarity.Common;
     public override bool HasUponPickupEffect => true;
 
