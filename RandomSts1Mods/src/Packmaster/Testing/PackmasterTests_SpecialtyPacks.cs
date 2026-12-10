@@ -17,7 +17,7 @@ namespace Packmaster.Testing;
 
 internal static partial class PackmasterAutoTestRunner
 {
-    private static void RegisterWave4Tests(List<(string Name, Func<Task> Run)> tests)
+    private static void RegisterSpecialtyPackTests(List<(string Name, Func<Task> Run)> tests)
     {
         tests.Add(("DimensionGatePackInCombat", TestDimensionGatePackInCombat));
         tests.Add(("AnomalyPackInCombat", TestAnomalyPackInCombat));

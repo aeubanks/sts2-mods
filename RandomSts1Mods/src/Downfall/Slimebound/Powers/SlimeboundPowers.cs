@@ -186,6 +186,8 @@ public sealed class CommandOnPlayPower : SlimePower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Amount > 0)
         {
             await PowerCmd.Remove(this);
@@ -547,6 +549,8 @@ public sealed class PreparingCrushPlusPower : SlimePower
         IReadOnlyList<Creature> participants,
         ICombatState combatState)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != Owner.Side
             || Amount <= 0
             || !Owner.IsAlive
@@ -586,6 +590,8 @@ public sealed class PreparingCrushPower : SlimePower
         IReadOnlyList<Creature> participants,
         ICombatState combatState)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != Owner.Side
             || Amount <= 0
             || !Owner.IsAlive

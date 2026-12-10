@@ -15,6 +15,8 @@ public sealed class PmSandsOfTime : PackmasterCard
 
     public override Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (Owner is null || !participants.Contains(Owner.Creature))
+            return Task.CompletedTask;
         if (side == CombatSide.Player && Pile?.Type == PileType.Hand)
         {
             int next = Math.Max(0, EnergyCost.GetResolved() - 1);
@@ -259,10 +261,15 @@ public sealed class PmVault : PackmasterCard
         if (Owner.PlayerCombatState is not { } pcs)
             return;
 
-        var toDiscard = pcs.Hand.Cards.Where(c => c != this && !c.Keywords.Contains(CardKeyword.Retain)).ToList();
-        if (toDiscard.Count > 0)
+        if (CombatState is null || MegaCrit.Sts2.Core.Hooks.Hook.ShouldFlush(CombatState, Owner))
         {
-            await CardCmd.Discard(choiceContext, toDiscard);
+            var toDiscard = pcs.Hand.Cards
+                .Where(c => c != this && !c.ShouldRetainThisTurn && !c.Keywords.Contains(CardKeyword.Retain))
+                .ToList();
+            if (toDiscard.Count > 0)
+            {
+                await CardCmd.Discard(choiceContext, toDiscard);
+            }
         }
 
         await PlayerCmd.SetEnergy(pcs.MaxEnergy, Owner);

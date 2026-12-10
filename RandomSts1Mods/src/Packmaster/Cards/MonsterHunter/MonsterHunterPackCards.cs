@@ -165,6 +165,8 @@ public sealed class Greatsword : PackmasterCard
 
     public override Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (Owner is null || !participants.Contains(Owner.Creature))
+            return Task.CompletedTask;
         if (side == CombatSide.Player && Pile?.Type == PileType.Hand && Owner.PlayerCombatState is { Energy: > 0 } pcs)
         {
             DynamicVars.Damage.BaseValue += pcs.Energy * 8m;
@@ -483,6 +485,8 @@ public sealed class InfernoDaggers : PackmasterCard
 
     public override Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (Owner is null || !participants.Contains(Owner.Creature))
+            return Task.CompletedTask;
         if (side == CombatSide.Player && Pile?.Type == PileType.Hand)
         {
             int next = Math.Max(0, EnergyCost.GetResolved() - 1);

@@ -626,6 +626,8 @@ public sealed class NextCollectedTwicePower : CollectorPower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             await PowerCmd.Remove(this);

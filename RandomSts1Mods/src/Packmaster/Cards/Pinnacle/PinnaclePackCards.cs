@@ -49,6 +49,8 @@ public sealed class BucketOfDregs : PackmasterCard
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (Owner is null || !participants.Contains(Owner.Creature))
+            return;
         if (side == CombatSide.Player && Pile?.Type == PileType.Hand && CombatState is not null)
         {
             foreach (var enemy in CombatState.HittableEnemies.ToList())
@@ -300,6 +302,8 @@ public sealed class FriendshipCroquettes : PackmasterCard
 
     public override Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (Owner is null || !participants.Contains(Owner.Creature))
+            return Task.CompletedTask;
         if (side == CombatSide.Player && Pile?.Type == PileType.Hand)
         {
             DynamicVars.Block.BaseValue += DynamicVars["BonusBlk"].BaseValue;

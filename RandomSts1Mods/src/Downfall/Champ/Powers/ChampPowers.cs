@@ -32,6 +32,8 @@ public sealed class ChampEntanglePower : ChampPower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             await PowerCmd.Decrement(this);
@@ -229,6 +231,8 @@ public sealed class DoubleStyleThisTurnPower : ChampPower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             await PowerCmd.Remove(this);
@@ -260,6 +264,8 @@ public sealed class DualPlayStrikePower : ChampPower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             await PowerCmd.Remove(this);
@@ -309,6 +315,8 @@ public sealed class EntangleNextTurnPower : ChampPower
         IReadOnlyList<Creature> participants,
         ICombatState combatState)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != Owner.Side || !Owner.IsAlive || CombatManager.Instance.IsOverOrEnding)
             return;
 
@@ -355,6 +363,8 @@ public sealed class FocusedBerPower : ChampPower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             await PowerCmd.Remove(this);
@@ -381,6 +391,8 @@ public sealed class GladiatorFormPower : ChampPower
         IReadOnlyList<Creature> participants,
         ICombatState combatState)
     {
+        if (!participants.Contains(Owner))
+            return Task.CompletedTask;
         if (side == Owner.Side)
         {
             _vigorRemainder = 0;
@@ -588,6 +600,8 @@ public sealed class NextTurnCounterPower : ChampPower
         IReadOnlyList<Creature> participants,
         ICombatState combatState)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != Owner.Side || !Owner.IsAlive || CombatManager.Instance.IsOverOrEnding)
             return;
 
@@ -616,6 +630,8 @@ public sealed class NextTurnVigorPower : ChampPower
         IReadOnlyList<Creature> participants,
         ICombatState combatState)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != Owner.Side || !Owner.IsAlive || CombatManager.Instance.IsOverOrEnding)
             return;
 
@@ -644,6 +660,8 @@ public sealed class NoBlockNextTurnPower : ChampPower
         IReadOnlyList<Creature> participants,
         ICombatState combatState)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != Owner.Side || !Owner.IsAlive || CombatManager.Instance.IsOverOrEnding)
             return;
 
@@ -732,6 +750,8 @@ public sealed class ShieldWallBlockPower : ChampPower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             Flash();
@@ -755,6 +775,8 @@ public sealed class StrikeOfGeniusPower : ChampPower
         IReadOnlyList<Creature> participants,
         ICombatState combatState)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             Flash();
@@ -828,6 +850,8 @@ public sealed class StrikeOfGeniusUpgradedPower : ChampPower
         IReadOnlyList<Creature> participants,
         ICombatState combatState)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             Flash();

@@ -73,6 +73,8 @@ public sealed class BerserkersGuideToSlaughter : ChampRelic
         IReadOnlyList<Creature> participants,
         ICombatState combatState)
     {
+        if (Owner is null || !participants.Contains(Owner.Creature))
+            return;
         if (side != Owner.Creature.Side || !Owner.Creature.IsAlive || CombatManager.Instance.IsOverOrEnding)
             return;
 
@@ -397,6 +399,8 @@ public sealed class DeflectingBracers : ChampRelic
         IReadOnlyList<Creature> participants,
         ICombatState combatState)
     {
+        if (Owner is null || !participants.Contains(Owner.Creature))
+            return Task.CompletedTask;
         if (side == Owner.Creature.Side)
         {
             _blockBeforeClear = 0;
@@ -467,6 +471,8 @@ public sealed class FightingForDummies : ChampRelic
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (Owner is null || !participants.Contains(Owner.Creature))
+            return;
         if (side != Owner.Creature.Side
             || ChampStances.IsInStance(Owner.Creature)
             || !Owner.Creature.IsAlive
@@ -526,6 +532,8 @@ public sealed class GladiatorsBookOfMartialProwess : ChampRelic, IChampStanceCha
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (Owner is null || !participants.Contains(Owner.Creature))
+            return Task.CompletedTask;
         if (side == Owner.Creature.Side)
         {
             ResetFlags();

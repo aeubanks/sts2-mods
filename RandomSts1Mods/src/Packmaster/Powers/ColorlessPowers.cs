@@ -65,6 +65,8 @@ public sealed class GhostPower : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != Owner.Side || !Owner.IsAlive || Amount <= 0)
             return;
 
@@ -108,6 +110,8 @@ public sealed class LunchBoxPower : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Owner.IsAlive)
         {
             await PowerCmd.Remove(this);

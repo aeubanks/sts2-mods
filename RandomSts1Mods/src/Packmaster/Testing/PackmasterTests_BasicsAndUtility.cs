@@ -25,7 +25,7 @@ namespace Packmaster.Testing;
 
 internal static partial class PackmasterAutoTestRunner
 {
-    private static void RegisterWave1Tests(List<(string Name, Func<Task> Run)> tests)
+    private static void RegisterBasicsAndUtilityTests(List<(string Name, Func<Task> Run)> tests)
     {
         tests.Add(("BasicsPackInCombat", TestBasicsPackInCombat));
         tests.Add(("StrikesPackInCombat", TestStrikesPackInCombat));

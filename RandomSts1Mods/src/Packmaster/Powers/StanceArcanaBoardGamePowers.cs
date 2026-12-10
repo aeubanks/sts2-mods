@@ -74,6 +74,8 @@ public sealed class RememberPower : PackmasterPower
 
     public override async Task BeforeSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != Owner.Side || Amount <= 0 || Owner.Player is not { } player || player.PlayerCombatState is not { } pcs)
             return;
 
@@ -118,6 +120,8 @@ public sealed class TrinePower : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Owner.IsAlive)
         {
             await PowerCmd.Remove(this);
@@ -155,6 +159,8 @@ public sealed class HangedPower : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Owner.IsAlive)
         {
             await PowerCmd.Remove(this);

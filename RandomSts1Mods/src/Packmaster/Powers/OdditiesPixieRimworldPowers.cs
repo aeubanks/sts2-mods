@@ -97,6 +97,8 @@ public sealed class CookingPower : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != CombatSide.Player || Owner.Player is not { } player)
             return;
 
@@ -125,6 +127,8 @@ public sealed class CookingPlusPower : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != CombatSide.Player || Owner.Player is not { } player)
             return;
 
@@ -281,6 +285,8 @@ public sealed class FetchPower : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == CombatSide.Player)
             await PowerCmd.Remove(this);
     }
@@ -309,6 +315,8 @@ public sealed class NeutronStarPower : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == CombatSide.Player)
             await PowerCmd.Remove(this);
     }
@@ -339,6 +347,8 @@ public sealed class StarShowerPower : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == CombatSide.Player)
             await PowerCmd.Remove(this);
     }
@@ -387,6 +397,8 @@ public sealed class CatharsisPower : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == CombatSide.Player)
         {
             _pendingDecrement = null;

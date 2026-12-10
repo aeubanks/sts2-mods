@@ -311,6 +311,8 @@ public abstract class CollectorTorchRelic : CollectorRelic
         IReadOnlyList<Creature> participants,
         ICombatState combatState)
     {
+        if (Owner is null || !participants.Contains(Owner.Creature))
+            return Task.CompletedTask;
         if (Owner is not null && side == Owner.Creature.Side)
         {
             var data = CollectorCombatState.Get(combatState).GetPlayer(Owner);

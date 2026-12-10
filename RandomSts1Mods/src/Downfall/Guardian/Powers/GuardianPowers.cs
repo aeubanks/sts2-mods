@@ -56,6 +56,8 @@ public sealed class BlockOnCardUsePower : GuardianPower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Amount > 0 && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             await PowerCmd.Remove(this);
@@ -152,6 +154,8 @@ public sealed class ClonePower : GuardianPower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side)
         {
             _skipCardSource = null;

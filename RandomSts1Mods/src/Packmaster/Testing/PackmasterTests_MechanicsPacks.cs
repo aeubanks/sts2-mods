@@ -41,7 +41,7 @@ internal static partial class PackmasterAutoTestRunner
         }
     }
 
-    private static void RegisterWave2Tests(List<(string Name, Func<Task> Run)> tests)
+    private static void RegisterMechanicsPackTests(List<(string Name, Func<Task> Run)> tests)
     {
         tests.Add(("AggressionPackInCombat", TestAggressionPackInCombat));
         tests.Add(("AlignmentPackInCombat", TestAlignmentPackInCombat));

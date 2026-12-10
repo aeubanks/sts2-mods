@@ -149,16 +149,19 @@ public sealed class CoalescencePower : HermitPower
         if (player != Owner.Player || Amount <= 0 || CombatManager.Instance.IsOverOrEnding)
             return;
 
-        var retainable = PileType.Hand.GetPile(player).Cards.Where(c => !c.ShouldRetainThisTurn).ToList();
-        if (retainable.Count > 0)
+        if (MegaCrit.Sts2.Core.Hooks.Hook.ShouldFlush(CombatState, player))
         {
-            Flash();
-            var prompt = new LocString("gameplay_ui", "DOWNFALL-COALESCENCE.selectionScreenPrompt");
-            var prefs = new CardSelectorPrefs(prompt, 0, Math.Min(Amount, retainable.Count));
-            var selected = await CardSelectCmd.FromHand(choiceContext, player, prefs, c => !c.ShouldRetainThisTurn, this);
-            foreach (var card in selected)
+            var retainable = PileType.Hand.GetPile(player).Cards.Where(c => !c.ShouldRetainThisTurn).ToList();
+            if (retainable.Count > 0)
             {
-                card.GiveSingleTurnRetain();
+                Flash();
+                var prompt = new LocString("gameplay_ui", "DOWNFALL-COALESCENCE.selectionScreenPrompt");
+                var prefs = new CardSelectorPrefs(prompt, 0, Math.Min(Amount, retainable.Count));
+                var selected = await CardSelectCmd.FromHand(choiceContext, player, prefs, c => !c.ShouldRetainThisTurn, this);
+                foreach (var card in selected)
+                {
+                    card.GiveSingleTurnRetain();
+                }
             }
         }
 
@@ -167,6 +170,8 @@ public sealed class CoalescencePower : HermitPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == CombatSide.Player && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             await PowerCmd.Remove(this);
@@ -272,6 +277,8 @@ public sealed class ConcentratedPower : HermitPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == CombatSide.Player && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             await PowerCmd.Remove(this);
@@ -636,6 +643,8 @@ public sealed class SnipePower : HermitPower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             await PowerCmd.Remove(this);

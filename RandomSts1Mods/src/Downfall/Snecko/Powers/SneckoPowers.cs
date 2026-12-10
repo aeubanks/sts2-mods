@@ -118,6 +118,8 @@ public sealed class CheatPower : SneckoPower, ISneckoOverflowOverride
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != CombatSide.Player
             || !Owner.IsAlive
             || CombatManager.Instance.IsOverOrEnding)
@@ -244,6 +246,8 @@ public sealed class SerpentMindPower : SneckoPower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != CombatSide.Player
             || Owner.Player is not { } player
             || !Owner.IsAlive
@@ -370,6 +374,8 @@ public sealed class SnakeEyesPower : SneckoPower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             await PowerCmd.Remove(this);
@@ -489,6 +495,8 @@ public abstract class TyphoonPowerBase : SneckoPower, ISneckoOverflowListener
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == CombatSide.Player && Owner.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             await PowerCmd.Remove(this);

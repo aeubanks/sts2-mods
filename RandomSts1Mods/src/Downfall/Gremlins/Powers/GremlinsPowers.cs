@@ -28,6 +28,8 @@ public sealed class AgonyPower : GremlinPower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == Owner.Side)
         {
             await PowerCmd.TickDownDuration(this);
@@ -360,6 +362,8 @@ public sealed class FuriousPower : GremlinPower
         CombatSide side,
         IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == CombatSide.Player)
         {
             await PowerCmd.Remove(this);

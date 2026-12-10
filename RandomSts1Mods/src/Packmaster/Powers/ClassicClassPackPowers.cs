@@ -32,6 +32,8 @@ public sealed class PmDoubleTapPower : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == CombatSide.Player)
         {
             _pendingDecrement = null;

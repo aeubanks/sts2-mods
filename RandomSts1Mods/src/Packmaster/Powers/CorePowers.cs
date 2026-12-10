@@ -889,6 +889,8 @@ public sealed class LikeClockworkPower : PackmasterPower
 
     public override async Task BeforeSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != Owner.Side || Amount <= 0 || Owner.Player?.PlayerCombatState is not { } pcs)
             return;
 
@@ -1227,6 +1229,8 @@ public sealed class PlasmaShieldPower : PackmasterPower
 
     public override async Task BeforeSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != Owner.Side || Amount <= 0 || Owner.Player?.PlayerCombatState is not { } pcs)
             return;
 

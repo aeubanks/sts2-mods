@@ -42,7 +42,7 @@ namespace Packmaster.Testing;
 
 internal static partial class PackmasterAutoTestRunner
 {
-    private static void RegisterWave5Tests(List<(string Name, Func<Task> Run)> tests)
+    private static void RegisterClassicAndRegressionTests(List<(string Name, Func<Task> Run)> tests)
     {
         tests.Add(("IroncladPackInCombat", TestIroncladPackInCombat));
         tests.Add(("SilentPackInCombat", TestSilentPackInCombat));
@@ -56,6 +56,7 @@ internal static partial class PackmasterAutoTestRunner
         tests.Add(("BugFixesRegression", TestBugFixesRegression));
         tests.Add(("BugFixesAuditRegression", TestBugFixesAuditRegression));
         tests.Add(("LessonLearnedFatalLastEnemy", TestLessonLearnedFatalLastEnemy));
+        tests.Add(("TurnFlowAndExtraTurnInteractions", TestTurnFlowAndExtraTurnInteractions));
     }
 
     private static async Task TestIroncladPackInCombat()
@@ -868,6 +869,51 @@ internal static partial class PackmasterAutoTestRunner
 
         int upgradedAfter = llPlayer.Deck.Cards.Count(c => c.IsUpgraded);
         AutoTestAssert.Equal(upgradedBefore + 1, upgradedAfter, "PmLessonLearned permanently upgraded a Deck card even when killing the final enemy");
+    }
+
+    private static async Task TestTurnFlowAndExtraTurnInteractions()
+    {
+        var (player, _, combatState) = await StartCombatAsync("PM_TURNFLOW_01");
+        var pcs = player.PlayerCombatState!;
+        await PrepCombatArenaAsync(player, combatState);
+
+        // 1. Ally extra-turn (empty participants / non-owner participants) MUST NOT trigger RememberPower,
+        //    expire CoalescencePower, or scale Retained hand cards (PmSandsOfTime / Greatsword).
+        await PowerCmd.Apply<RememberPower>(new ThrowingPlayerChoiceContext(), player.Creature, 1m, player.Creature, null);
+        await PowerCmd.Apply<Downfall.Hermit.Powers.CoalescencePower>(new ThrowingPlayerChoiceContext(), player.Creature, 1m, player.Creature, null);
+        var sands = combatState.CreateCard<PmSandsOfTime>(player);
+        var greatsword = combatState.CreateCard<Greatsword>(player);
+        await CardPileCmd.Add(sands, PileType.Hand);
+        await CardPileCmd.Add(greatsword, PileType.Hand);
+        decimal gsDmgBefore = greatsword.DynamicVars.Damage.BaseValue;
+        int sandsCostBefore = sands.EnergyCost.GetResolved();
+        int handCountBefore = pcs.Hand.Cards.Count;
+
+        var otherParticipants = Array.Empty<Creature>();
+        var remember = player.Creature.GetPower<RememberPower>()!;
+        var coalescence = player.Creature.GetPower<Downfall.Hermit.Powers.CoalescencePower>()!;
+        await remember.BeforeSideTurnEnd(new ThrowingPlayerChoiceContext(), CombatSide.Player, otherParticipants);
+        await coalescence.AfterSideTurnEnd(new ThrowingPlayerChoiceContext(), CombatSide.Player, otherParticipants);
+        await sands.AfterSideTurnEnd(new ThrowingPlayerChoiceContext(), CombatSide.Player, otherParticipants);
+        await greatsword.AfterSideTurnEnd(new ThrowingPlayerChoiceContext(), CombatSide.Player, otherParticipants);
+
+        AutoTestAssert.Equal(handCountBefore, pcs.Hand.Cards.Count, "RememberPower did not fire when Owner not in participants");
+        AutoTestAssert.Equal(1, player.Creature.GetPowerAmount<Downfall.Hermit.Powers.CoalescencePower>(), "CoalescencePower did not expire when Owner not in participants");
+        AutoTestAssert.Equal(sandsCostBefore, sands.EnergyCost.GetResolved(), "PmSandsOfTime did not reduce cost on ally extra turn");
+        AutoTestAssert.Equal(gsDmgBefore, greatsword.DynamicVars.Damage.BaseValue, "Greatsword did not gain damage on ally extra turn");
+
+        // 2. CoalescencePower.BeforeFlush skips prompting when WellLaidPlansPower (ShouldFlush == false) is active.
+        await PowerCmd.Apply<WellLaidPlansPower>(new ThrowingPlayerChoiceContext(), player.Creature, 1m, player.Creature, null);
+        await coalescence.BeforeFlush(new ThrowingPlayerChoiceContext(), player);
+        AutoTestAssert.Equal(0, player.Creature.GetPowerAmount<Downfall.Hermit.Powers.CoalescencePower>(), "CoalescencePower removed cleanly under WellLaidPlans without prompting");
+        await PowerCmd.Remove<WellLaidPlansPower>(player.Creature);
+        await PowerCmd.Remove<RememberPower>(player.Creature);
+
+        // 3. Pael's Eye + SkipNextTurnPower: skipping turn without playing cards triggers Pael's Eye extra turn cleanly!
+        var paelsEye = ModelDb.Relic<MegaCrit.Sts2.Core.Models.Relics.PaelsEye>().ToMutable();
+        await RelicCmd.Obtain(paelsEye, player);
+        await PowerCmd.Apply<SkipNextTurnPower>(new ThrowingPlayerChoiceContext(), player.Creature, 1m, player.Creature, null);
+        AutoTestAssert.True(paelsEye.ShouldTakeExtraTurnEarly(player), "PaelsEye recognizes 0 cards played on turn");
     }
 
     private static int CountSubstringOccurrences(string text, string value)

@@ -62,6 +62,8 @@ public sealed class SchemePower : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == CombatSide.Player)
         {
             _pendingDecrement = null;
@@ -474,6 +476,8 @@ public sealed class EnragePowerPlayer : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side != CombatSide.Player)
             return;
 
@@ -583,6 +587,8 @@ public sealed class GuardianShieldPower : PackmasterPower
 
     public override async Task AfterSideTurnEnd(PlayerChoiceContext choiceContext, CombatSide side, IEnumerable<Creature> participants)
     {
+        if (!participants.Contains(Owner))
+            return;
         if (side == CombatSide.Player && Amount > 0)
         {
             Flash();
