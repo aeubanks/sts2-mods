@@ -764,7 +764,8 @@ public sealed class ScatterPower : GremlinPower
         decimal amount,
         ValueProp props,
         Creature? dealer,
-        CardModel? cardSource)
+        CardModel? cardSource,
+        DamagePreviewTiming timing)
     {
         if (target != Owner || amount <= 0m || Amount <= 0 || !CombatManager.Instance.IsInProgress)
             return amount;

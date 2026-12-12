@@ -554,6 +554,12 @@ public sealed class MhInvinciblePower : PackmasterPower
 
     private int _hpLostThisTurn;
 
+    protected override void DeepCloneFields()
+    {
+        base.DeepCloneFields();
+        _hpLostThisTurn = 0;
+    }
+
     public override Task AfterPlayerTurnStart(PlayerChoiceContext choiceContext, Player player)
     {
         if (player.Creature == Owner)
@@ -568,15 +574,29 @@ public sealed class MhInvinciblePower : PackmasterPower
         decimal amount,
         ValueProp props,
         Creature? dealer,
-        CardModel? cardSource)
+        CardModel? cardSource,
+        DamagePreviewTiming timing)
     {
         if (!CombatManager.Instance.IsInProgress || target != Owner || amount <= 0m)
             return amount;
 
         int remaining = Math.Max(0, Amount - _hpLostThisTurn);
-        decimal capped = Math.Min(amount, remaining);
-        _hpLostThisTurn += (int)capped;
-        return capped;
+        return Math.Min(amount, remaining);
+    }
+
+    public override Task AfterDamageReceived(
+        PlayerChoiceContext choiceContext,
+        Creature target,
+        DamageResult result,
+        ValueProp props,
+        Creature? dealer,
+        CardModel? cardSource)
+    {
+        if (target == Owner && !result.WasFullyBlocked && result.UnblockedDamage > 0)
+        {
+            _hpLostThisTurn += result.UnblockedDamage;
+        }
+        return Task.CompletedTask;
     }
 }
 

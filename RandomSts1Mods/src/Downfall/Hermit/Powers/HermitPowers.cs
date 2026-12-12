@@ -568,7 +568,8 @@ public sealed class RuggedPower : HermitPower
         decimal amount,
         ValueProp props,
         Creature? dealer,
-        CardModel? cardSource)
+        CardModel? cardSource,
+        DamagePreviewTiming timing)
     {
         if (!CombatManager.Instance.IsInProgress
             || target != Owner

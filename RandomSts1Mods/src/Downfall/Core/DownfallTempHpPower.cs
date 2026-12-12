@@ -33,28 +33,39 @@ public sealed class DownfallTempHpPower : DownfallPower
         decimal amount,
         ValueProp props,
         Creature? dealer,
-        CardModel? cardSource)
+        CardModel? cardSource,
+        DamagePreviewTiming timing)
     {
         if (target != Owner || amount <= 0m || Amount <= 0 || !CombatManager.Instance.IsInProgress)
         {
-            _pendingAbsorbed = 0;
-            _pendingDepleted = false;
+            if (timing == DamagePreviewTiming.None)
+            {
+                _pendingAbsorbed = 0;
+                _pendingDepleted = false;
+            }
             return amount;
         }
 
         int incoming = (int)decimal.Truncate(amount);
         if (incoming <= 0)
         {
-            _pendingAbsorbed = 0;
-            _pendingDepleted = false;
+            if (timing == DamagePreviewTiming.None)
+            {
+                _pendingAbsorbed = 0;
+                _pendingDepleted = false;
+            }
             return amount;
         }
 
         int absorbed = Math.Min(Amount, incoming);
-        _pendingAbsorbed = absorbed;
-        _pendingDepleted = absorbed >= Amount;
+        bool depleted = absorbed >= Amount;
+        if (timing == DamagePreviewTiming.None)
+        {
+            _pendingAbsorbed = absorbed;
+            _pendingDepleted = depleted;
+        }
 
-        if (_pendingDepleted
+        if (depleted
             && Owner.Powers.OfType<ITempHpDepletedListener>().Any(l => l.PreventsOverflowDamageOnTempHpDepleted))
         {
             return 0m;

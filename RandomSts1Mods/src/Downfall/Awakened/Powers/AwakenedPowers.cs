@@ -95,9 +95,10 @@ public sealed class AwakenDeathPower : AwakenedPower
         decimal amount,
         ValueProp props,
         Creature? dealer,
-        CardModel? cardSource)
+        CardModel? cardSource,
+        DamagePreviewTiming timing)
     {
-        if (target == Owner && _immuneRestOfTurn)
+        if (target == Owner && _immuneRestOfTurn && timing != DamagePreviewTiming.Poison)
             return 0m;
 
         return amount;

@@ -713,7 +713,8 @@ public sealed class PushThroughPower : ChampPower
         decimal amount,
         ValueProp props,
         Creature? dealer,
-        CardModel? cardSource)
+        CardModel? cardSource,
+        DamagePreviewTiming timing)
     {
         if (target == Owner && amount > 0m && Owner.IsAlive && CombatManager.Instance.IsInProgress)
         {

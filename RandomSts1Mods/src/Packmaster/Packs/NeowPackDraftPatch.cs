@@ -132,7 +132,7 @@ internal static class NeowPackDraftPatch
         try
         {
             var synchronizer = RunManager.Instance.EventSynchronizer;
-            if (synchronizer is null || synchronizer.Events.Count == 0)
+            if (synchronizer is null || !synchronizer.Events.Any())
                 return null;
             return synchronizer.GetEventForPlayer(player) as Neow;
         }
