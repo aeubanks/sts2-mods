@@ -837,7 +837,54 @@ internal static partial class PackmasterAutoTestRunner
         AutoTestAssert.True(pcs.Hand.Cards.Contains(zeroSkill), "PmScrape kept 0-cost playable card in Hand");
         AutoTestAssert.True(!pcs.Hand.Cards.Contains(infection2), "PmScrape discarded Infection");
 
-        // 6. SkipNextTurnPower runs in AfterAutoPrePlayPhaseEnteredLate (NOT AfterPlayerTurnStart),
+        // 6. Kaiser Crab SurroundedPower facing: NullHammer targeting left enemy flips SurroundedPower.Facing
+        //    and DownfallSpriteAnimator preserves negative Scale.X across idle _Process frames, then flips back on right enemy.
+        var leftEnemy = enemy;
+        var rightEnemy = await CreatureCmd.Add<MegaCrit.Sts2.Core.Models.Monsters.Nibbit>(combatState);
+        await CreatureCmd.SetMaxAndCurrentHp(rightEnemy, 200m);
+        await PowerCmd.Apply<SurroundedPower>(new ThrowingPlayerChoiceContext(), player.Creature, 1m, rightEnemy, null);
+        await PowerCmd.Apply<BackAttackLeftPower>(new ThrowingPlayerChoiceContext(), leftEnemy, 1m, leftEnemy, null);
+        await PowerCmd.Apply<BackAttackRightPower>(new ThrowingPlayerChoiceContext(), rightEnemy, 1m, rightEnemy, null);
+
+        var surrounded = AutoTestAssert.NotNull(player.Creature.GetPower<SurroundedPower>(), "SurroundedPower applied");
+        AutoTestAssert.Equal(SurroundedPower.Direction.Right, surrounded.Facing, "SurroundedPower starts facing Right");
+
+        var testSprite = new Sprite2D { Scale = new Vector2(1f, 1f) };
+        try
+        {
+            var animator = AutoTestAssert.NotNull(
+                DownfallSpriteAnimator.Attach(testSprite, DownfallIdleStyle.Grounded, player.Creature, allowInNonInteractive: true),
+                "Attached DownfallSpriteAnimator for facing test");
+            animator._Process(0.1);
+            AutoTestAssert.True(testSprite.Scale.X > 0f, "Sprite faces right (+X) initially");
+
+            var nullHammer = combatState.CreateCard<Packmaster.Cards.Thievery.NullHammer>(player);
+            await CardPileCmd.Add(nullHammer, PileType.Hand);
+            AutoTestAssert.True(nullHammer.TryManualPlay(leftEnemy), "Play NullHammer targeting left enemy");
+            await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+            AutoTestAssert.Equal(SurroundedPower.Direction.Left, surrounded.Facing, "NullHammer flipped SurroundedPower to Left");
+
+            animator.SyncFacing();
+            AutoTestAssert.True(testSprite.Scale.X < 0f, "Sprite scale flipped to negative (-X) when facing Left");
+            animator._Process(0.25);
+            AutoTestAssert.True(testSprite.Scale.X < 0f, "Sprite stays flipped (-X) across _Process idle frames");
+
+            var rightStrike = combatState.CreateCard<PackmasterStrike>(player);
+            await CardPileCmd.Add(rightStrike, PileType.Hand);
+            AutoTestAssert.True(rightStrike.TryManualPlay(rightEnemy), "Play Strike targeting right enemy");
+            await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+            AutoTestAssert.Equal(SurroundedPower.Direction.Right, surrounded.Facing, "Targeting right enemy flipped SurroundedPower back to Right");
+
+            animator.SyncFacing();
+            animator._Process(0.25);
+            AutoTestAssert.True(testSprite.Scale.X > 0f, "Sprite flipped back to positive (+X) when facing Right");
+        }
+        finally
+        {
+            testSprite.Free();
+        }
+
+        // 7. SkipNextTurnPower runs in AfterAutoPrePlayPhaseEnteredLate (NOT AfterPlayerTurnStart),
         //    so start-of-turn Flow hooks complete before the turn is ended.
         await PowerCmd.Apply<SkipNextTurnPower>(new ThrowingPlayerChoiceContext(), player.Creature, 1m, player.Creature, null);
         var skipPower = player.Creature.GetPower<SkipNextTurnPower>();

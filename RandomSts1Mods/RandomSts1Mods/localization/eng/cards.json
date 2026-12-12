@@ -3123,5 +3123,7 @@
   "PACKMASTER-PM_IMMOLATE.title": "Immolate",
   "PACKMASTER-PM_IMMOLATE.description": "Deal {Damage:diff()} damage to ALL enemies.\nAdd a [red]Burn[/red] into your Discard Pile.",
   "PACKMASTER-DARKER_EMBRACE.title": "Darker Embrace",
-  "PACKMASTER-DARKER_EMBRACE.description": "Whenever a card is Exhausted, draw {Cards:diff()} {Cards:plural:card|cards}."
+  "PACKMASTER-DARKER_EMBRACE.description": "Whenever a card is Exhausted, draw {Cards:diff()} {Cards:plural:card|cards}.",
+  "PACKMASTER-BOOSTER_PACK_CHOICE.title": "Pack",
+  "PACKMASTER-BOOSTER_PACK_CHOICE.description": "{PackDescription}\n\nShuffle {Cards} random 0-cost cards from this Pack into your [gold]Draw Pile[/gold]."
 }

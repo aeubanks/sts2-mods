@@ -28,7 +28,7 @@ public abstract class PackmasterCard(
 
     protected bool HasSynergy => PackHelper.HasSynergy(this);
 
-    public IEnumerable<LocString> GetTypeModifiers()
+    public virtual IEnumerable<LocString> GetTypeModifiers()
     {
         var pack = PackRegistry.GetForCard(this);
         if (pack is null)

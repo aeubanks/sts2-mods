@@ -2411,6 +2411,22 @@ internal static partial class PackmasterAutoTestRunner
             new AutoSlayCardSelector(new Rng(1)).GetSelectedCardReward(options, alternatives);
     }
 
+    private sealed class RecordingTakeNCardSelector(int count, List<CardModel> recorded) : ICardSelector
+    {
+        public Task<IEnumerable<CardModel>> GetSelectedCards(IEnumerable<CardModel> options, int minSelect, int maxSelect)
+        {
+            var list = options.ToList();
+            recorded.AddRange(list);
+            int take = Math.Clamp(count, minSelect, maxSelect);
+            return Task.FromResult<IEnumerable<CardModel>>(list.Take(take).ToList());
+        }
+
+        public CardRewardSelection GetSelectedCardReward(
+            IReadOnlyList<CardCreationResult> options,
+            IReadOnlyList<CardRewardAlternative> alternatives) =>
+            new AutoSlayCardSelector(new Rng(1)).GetSelectedCardReward(options, alternatives);
+    }
+
     private static async Task TestCorePackmasterRelics()
     {
         bool savedAllPacks = PackmasterConfig.AllPacksMode;
@@ -2975,8 +2991,9 @@ internal static partial class PackmasterAutoTestRunner
         var existingDrawCards = pcs.DrawPile.Cards.ToHashSet();
         var brewResult = await PotionCmd.TryToProcure<BoosterBrew>(player);
         AutoTestAssert.True(brewResult.success && brewResult.potion is not null, "Procured BoosterBrew");
+        var offeredBrewChoices = new List<CardModel>();
         var savedSelector = _activeCardSelector;
-        _activeCardSelector = new TakeNCardSelector(1);
+        _activeCardSelector = new RecordingTakeNCardSelector(1, offeredBrewChoices);
         try
         {
             brewResult.potion!.EnqueueManualUse(player.Creature);
@@ -2987,13 +3004,26 @@ internal static partial class PackmasterAutoTestRunner
             _activeCardSelector = savedSelector;
         }
 
+        AutoTestAssert.Equal(3, offeredBrewChoices.Count, "BoosterBrew offered 3 pack choice cards");
+        AutoTestAssert.True(offeredBrewChoices.All(c => c is BoosterPackChoice), "All BoosterBrew choices are BoosterPackChoice pack cards (not individual cards)");
+        var offeredPackChoices = offeredBrewChoices.Cast<BoosterPackChoice>().ToList();
+        AutoTestAssert.Equal(3, offeredPackChoices.Select(c => c.Pack?.Id).Where(id => id is not null).Distinct().Count(), "BoosterBrew offered 3 distinct Packs");
+        var chosenPackChoice = offeredPackChoices[0];
+        AutoTestAssert.NotNull(chosenPackChoice.Pack, "Chosen BoosterPackChoice has a PackDefinition");
+        AutoTestAssert.Equal(chosenPackChoice.Pack!.Title.GetFormattedText(), chosenPackChoice.Title, "BoosterPackChoice displays the Pack title");
+        AutoTestAssert.Equal(chosenPackChoice.Pack.IconPath, chosenPackChoice.PortraitPath, "BoosterPackChoice displays the Pack icon");
+        AutoTestAssert.Equal(-1, chosenPackChoice.EnergyCost.Canonical, "BoosterPackChoice hides energy orb (-1 cost)");
+        AutoTestAssert.True(chosenPackChoice.GetTypeModifiers().Any(m => m.GetFormattedText() == "Pack"), "BoosterPackChoice displays 'Pack' type plaque");
+        AutoTestAssert.True(chosenPackChoice.GetDescriptionForPile(PileType.None).Contains(chosenPackChoice.Pack.Description.GetFormattedText(), StringComparison.Ordinal),
+            "BoosterPackChoice description includes the Pack description");
+
         AutoTestAssert.Equal(drawBeforeBrew + 5, pcs.DrawPile.Cards.Count, "BoosterBrew added 5 cards to DrawPile");
         var brewCards = pcs.DrawPile.Cards.Where(c => !existingDrawCards.Contains(c)).ToList();
         AutoTestAssert.Equal(5, brewCards.Count, "Identified 5 newly generated BoosterBrew cards");
         AutoTestAssert.True(brewCards.All(c => c.CanBeGeneratedInCombat), "All BoosterBrew cards are combat-generatable");
         var brewPacks = brewCards.Select(PackRegistry.GetForCard).Distinct().ToList();
         AutoTestAssert.Equal(1, brewPacks.Count, "All 5 BoosterBrew cards come from the SAME chosen pack");
-        AutoTestAssert.NotNull(brewPacks[0], "Chosen BoosterBrew pack is registered");
+        AutoTestAssert.Equal(chosenPackChoice.Pack.Id, brewPacks[0]?.Id, "All 5 BoosterBrew cards come from the EXACT Pack selected");
         AutoTestAssert.True(brewCards.Any(c => !c.EnergyCost.CostsX && c.EnergyCost.Canonical > 0),
             "At least one BoosterBrew card had canonical cost > 0 to verify 0-cost override");
         foreach (var card in brewCards)
