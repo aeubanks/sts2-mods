@@ -57,10 +57,11 @@ public sealed class CardModState
     public bool MutableFreeToPlay;
     public bool MutableTransmuteSelf;
 
-    // Wave 4B modifiers (Pixie, Rimworld, Rip)
+    // Pixie, Rimworld, Rip modifiers
     public bool IsPaintedForeign;
     public int OnFireCount;
     public bool IsRippable;
+    public bool IsRipTextHalf;
 }
 
 public static class PackmasterCardModifiers
@@ -180,6 +181,8 @@ public static class PackmasterCardModifiers
             lines.Add(s.ExtraPlayCount == 1 ? "Plays twice." : $"Plays {s.ExtraPlayCount + 1} times.");
         if (s.AbsorbedCard is not null)
             lines.Add($"Play [gold]{s.AbsorbedCard.Title}[/gold].");
+        if (s.IsRippable && !s.IsRipTextHalf)
+            lines.Add("[gold]Rippable[/gold].");
         return lines;
     }
 
@@ -231,6 +234,7 @@ public static class PackmasterCardModifiers
         dst.IsPaintedForeign = src.IsPaintedForeign;
         dst.OnFireCount = src.OnFireCount;
         dst.IsRippable = src.IsRippable;
+        dst.IsRipTextHalf = src.IsRipTextHalf;
     }
 
     public static bool IsPaintedForeign(CardModel card) =>
@@ -252,8 +256,27 @@ public static class PackmasterCardModifiers
     public static bool IsRippable(CardModel card) =>
         States.TryGetValue(card, out var s) && s.IsRippable;
 
-    public static void MarkRippable(CardModel card) =>
-        States.GetOrCreateValue(card).IsRippable = true;
+    public static void MarkRippable(CardModel card)
+    {
+        var state = States.GetOrCreateValue(card);
+        if (!state.IsRipTextHalf)
+            state.IsRippable = true;
+    }
+
+    public static bool IsRipTextHalf(CardModel card) =>
+        States.TryGetValue(card, out var s) && s.IsRipTextHalf;
+
+    public static bool IsRippableCard(CardModel card) =>
+        !IsRipTextHalf(card)
+        && card is not IRipArtCard
+        && (card is IRipCard || IsRippable(card));
+
+    public static void MarkAsRipTextHalf(CardModel card)
+    {
+        var state = States.GetOrCreateValue(card);
+        state.IsRippable = false;
+        state.IsRipTextHalf = true;
+    }
 
     public static bool IsOccult(CardModel card) =>
         States.TryGetValue(card, out var s) && s.IsOccult;
@@ -514,6 +537,26 @@ internal static class PackmasterCardModifierPatches
             reason |= UnplayableReason.BlockedByHook;
             __result = false;
         }
+        else if (state?.IsRipTextHalf == true
+            && !__result
+            && (reason & ~(UnplayableReason.HasUnplayableKeyword | UnplayableReason.BlockedByCardLogic)) == UnplayableReason.None)
+        {
+            // Text halves of ripped cards are always playable for 0 Energy to Exhaust (even Status/Curse/Reflex).
+            reason = UnplayableReason.None;
+            preventer = null;
+            __result = true;
+        }
+    }
+
+    [HarmonyPatch(typeof(CardModel), nameof(CardModel.Title), MethodType.Getter)]
+    [HarmonyPostfix]
+    private static void TitlePostfix(CardModel __instance, ref string __result)
+    {
+        if (PackmasterCardModifiers.IsRipTextHalf(__instance)
+            && !__result.EndsWith(" (Text)", StringComparison.Ordinal))
+        {
+            __result += " (Text)";
+        }
     }
 
     [HarmonyPatch(typeof(Hook), nameof(Hook.ModifyCardPlayResultLocation))]
@@ -742,6 +785,14 @@ internal static class PackmasterCardModifierDescriptionPatch
     {
         if (!PackmasterCardModifiers.TryGet(__instance, out var state) || state is null)
             return;
+
+        if (state.IsRipTextHalf && !string.IsNullOrEmpty(__result))
+        {
+            __result = __result
+                .Replace("[gold]Rippable[/gold].\n", string.Empty, StringComparison.Ordinal)
+                .Replace("[gold]Rippable[/gold].", string.Empty, StringComparison.Ordinal)
+                .TrimStart('\n');
+        }
 
         var extraLines = PackmasterCardModifiers.BuildModifierDescriptionLines(state);
         if (extraLines.Count == 0)

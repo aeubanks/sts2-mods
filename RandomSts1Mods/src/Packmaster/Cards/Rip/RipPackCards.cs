@@ -1,9 +1,22 @@
+using Godot;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Entities.Actions;
+using MegaCrit.Sts2.Core.Entities.Multiplayer;
+using MegaCrit.Sts2.Core.GameActions;
+using MegaCrit.Sts2.Core.Logging;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Multiplayer.Replay;
+using MegaCrit.Sts2.Core.Multiplayer.Serialization;
+using MegaCrit.Sts2.Core.Multiplayer.Transport;
+using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
+using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.Screens.Capstones;
 using Packmaster.Core;
 using Packmaster.Powers;
 
 namespace Packmaster.Cards.Rip;
 
-// 1. Art Attack — 1 (-1) E Rare Attack: Rippable. Deal 12 dmg. Adds Art Card causing target to lose 12 HP.
+// 1. Art Attack — 1 (-1) E Rare Attack: Rippable. Deal 12 dmg. Its Art Card causes target to lose 12 HP.
 public sealed class ArtAttack : PackmasterCard, IRipCard
 {
     public ArtAttack() : base(1, CardType.Attack, CardRarity.Rare, TargetType.AnyEnemy) { }
@@ -18,11 +31,6 @@ public sealed class ArtAttack : PackmasterCard, IRipCard
             .Targeting(cardPlay.Target)
             .WithHitFx("vfx/vfx_attack_blunt")
             .Execute(choiceContext);
-
-        if (CombatState is not null)
-        {
-            await RipHelper.RipCardAsync(choiceContext, CombatState, Owner, this, isArtAttack: true);
-        }
     }
 
     public Task OnRippedAsync(PlayerChoiceContext choiceContext) => Task.CompletedTask;
@@ -66,11 +74,6 @@ public sealed class FlimsyBash : PackmasterCard, IRipCard
         {
             await PowerCmd.Apply<VulnerablePower>(choiceContext, cardPlay.Target, DynamicVars.Vulnerable.BaseValue, Owner.Creature, this);
         }
-
-        if (CombatState is not null)
-        {
-            await RipHelper.RipCardAsync(choiceContext, CombatState, Owner, this);
-        }
     }
 
     public Task OnRippedAsync(PlayerChoiceContext choiceContext) => Task.CompletedTask;
@@ -99,10 +102,6 @@ public sealed class FragileShrug : PackmasterCard, IRipCard
     {
         await CreatureCmd.GainBlock(Owner.Creature, DynamicVars.Block, cardPlay);
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
-        if (CombatState is not null)
-        {
-            await RipHelper.RipCardAsync(choiceContext, CombatState, Owner, this);
-        }
     }
 
     public async Task OnRippedAsync(PlayerChoiceContext choiceContext)
@@ -113,7 +112,7 @@ public sealed class FragileShrug : PackmasterCard, IRipCard
     protected override void OnUpgrade() => DynamicVars.Block.UpgradeValueBy(3m);
 }
 
-// 5. Hazardous Strike — 3E Uncommon Attack: Rippable. Deal 18 (+8) dmg. When ripped, Exhaust 2 random cards.
+// 5. Hazardous Strike — 3E Uncommon Attack: Rippable. Deal 18 (+8) dmg. When ripped, Exhaust 2 random non-Art cards.
 public sealed class HazardousStrike : PackmasterCard, IRipCard
 {
     public HazardousStrike() : base(3, CardType.Attack, CardRarity.Uncommon, TargetType.AnyEnemy) { }
@@ -129,11 +128,6 @@ public sealed class HazardousStrike : PackmasterCard, IRipCard
             .Targeting(cardPlay.Target)
             .WithHitFx("vfx/vfx_attack_slash")
             .Execute(choiceContext);
-
-        if (CombatState is not null)
-        {
-            await RipHelper.RipCardAsync(choiceContext, CombatState, Owner, this);
-        }
     }
 
     public async Task OnRippedAsync(PlayerChoiceContext choiceContext)
@@ -143,7 +137,7 @@ public sealed class HazardousStrike : PackmasterCard, IRipCard
 
         for (int i = 0; i < 2; i++)
         {
-            var hand = pcs.Hand.Cards.Where(c => c != this).ToList();
+            var hand = pcs.Hand.Cards.Where(c => c != this && c is not IRipArtCard).ToList();
             if (hand.Count == 0)
                 break;
             var pick = hand[Owner.RunState.Rng.CombatCardSelection.NextInt(hand.Count)];
@@ -222,10 +216,6 @@ public sealed class SurprisePack : PackmasterCard, IRipCard
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
         await CardPileCmd.Draw(choiceContext, DynamicVars.Cards.BaseValue, Owner);
-        if (CombatState is not null)
-        {
-            await RipHelper.RipCardAsync(choiceContext, CombatState, Owner, this);
-        }
     }
 
     public async Task OnRippedAsync(PlayerChoiceContext choiceContext)
@@ -258,7 +248,6 @@ public sealed class TotalWeakness : PackmasterCard, IRipCard
             {
                 await PowerCmd.Apply<WeakPower>(choiceContext, e, DynamicVars.Weak.BaseValue, Owner.Creature, this);
             }
-            await RipHelper.RipCardAsync(choiceContext, CombatState, Owner, this);
         }
     }
 
@@ -288,36 +277,79 @@ public sealed class ViciousCycle : PackmasterCard, IRipCard
             .Targeting(cardPlay.Target)
             .WithHitFx("vfx/vfx_attack_slash")
             .Execute(choiceContext);
-
-        if (CombatState is not null)
-        {
-            await RipHelper.RipCardAsync(choiceContext, CombatState, Owner, this);
-        }
     }
 
     public Task OnRippedAsync(PlayerChoiceContext choiceContext) => Task.CompletedTask;
     protected override void OnUpgrade() => DynamicVars.Damage.UpgradeValueBy(2m);
 }
 
-// Token 1: Rip Art Card — 0E Token Skill: Ethereal. Exhaust.
+// Shared base for ripped Art halves: mirrors source art, title, and Energy cost, Exhausts when played.
 [Pool(typeof(TokenCardPool))]
-public sealed class RipArtCard : PackmasterCard, IRipArtCard
+public abstract class RipArtCardBase(TargetType target)
+    : PackmasterCard(0, CardType.Skill, CardRarity.Token, target, showInCardLibrary: false), IRipArtCard
 {
-    public RipArtCard() : base(0, CardType.Skill, CardRarity.Token, TargetType.Self, showInCardLibrary: false) { }
+    private string? _sourceTitle;
+    private string? _sourcePortraitPath;
+    private string? _sourceCustomPortraitPath;
 
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal, CardKeyword.Exhaust];
+    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Exhaust];
 
-    protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay) => Task.CompletedTask;
+    public override string Title =>
+        !string.IsNullOrEmpty(_sourceTitle) ? $"{_sourceTitle} (Art)" : base.Title;
+
+    public override string PortraitPath =>
+        !string.IsNullOrEmpty(_sourcePortraitPath) && ResourceLoader.Exists(_sourcePortraitPath)
+            ? _sourcePortraitPath
+            : base.PortraitPath;
+
+    public override string CustomPortraitPath =>
+        !string.IsNullOrEmpty(_sourceCustomPortraitPath) && ResourceLoader.Exists(_sourceCustomPortraitPath)
+            ? _sourceCustomPortraitPath
+            : !string.IsNullOrEmpty(_sourcePortraitPath) && ResourceLoader.Exists(_sourcePortraitPath)
+                ? _sourcePortraitPath
+                : base.CustomPortraitPath;
+
+    public void ConfigureFromSource(CardModel source)
+    {
+        _sourceTitle = source.Title;
+        _sourcePortraitPath = source.PortraitPath;
+        _sourceCustomPortraitPath = source is CustomCardModel custom ? custom.CustomPortraitPath : source.PortraitPath;
+
+        if (source.EnergyCost.Canonical < 0)
+        {
+            AddKeyword(CardKeyword.Unplayable);
+        }
+        else if (!source.EnergyCost.CostsX)
+        {
+            int cost = Math.Max(0, source.EnergyCost.GetWithModifiers(CostModifiers.All));
+            EnergyCost.SetThisCombat(cost);
+        }
+    }
+
+    public override IEnumerable<LocString> GetTypeModifiers()
+    {
+        var plaque = new LocString("gameplay_ui", "PACKMASTER-ART_CARD_TYPE");
+        return plaque.Exists() ? [plaque] : [];
+    }
+
     protected override void OnUpgrade() { }
 }
 
-// Token 2: Art Attack Art Card — 0E Token Skill: Ethereal. Target loses 12 HP. Exhaust.
+// Token 1: Rip Art Card — Inert Art half of a ripped card: Exhaust.
 [Pool(typeof(TokenCardPool))]
-public sealed class ArtAttackArtCard : PackmasterCard, IRipArtCard
+public sealed class RipArtCard : RipArtCardBase
 {
-    public ArtAttackArtCard() : base(0, CardType.Skill, CardRarity.Token, TargetType.AnyEnemy, showInCardLibrary: false) { }
+    public RipArtCard() : base(TargetType.Self) { }
 
-    public override IEnumerable<CardKeyword> CanonicalKeywords => [CardKeyword.Ethereal, CardKeyword.Exhaust];
+    protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay) => Task.CompletedTask;
+}
+
+// Token 2: Art Attack Art Card — Target loses 12 HP. Exhaust.
+[Pool(typeof(TokenCardPool))]
+public sealed class ArtAttackArtCard : RipArtCardBase
+{
+    public ArtAttackArtCard() : base(TargetType.AnyEnemy) { }
+
     protected override IEnumerable<DynamicVar> CanonicalVars => [new DynamicVar("HpLoss", 12m)];
 
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
@@ -332,6 +364,210 @@ public sealed class ArtAttackArtCard : PackmasterCard, IRipArtCard
             cardSource: this,
             cardPlay: cardPlay);
     }
+}
 
-    protected override void OnUpgrade() { }
+// ============================================================================
+// Right-Click Rip Input, Action Queue Integration & ENet Multiplayer Sync
+// ============================================================================
+
+public struct PackmasterRipCardMessage : INetMessage
+{
+    public const byte KindRequest = 1;
+    public const byte KindEnqueue = 2;
+
+    public byte kind;
+    public ulong playerNetId;
+    public uint combatCardIndex;
+
+    public bool ShouldBroadcast => kind == KindEnqueue;
+    public NetTransferMode Mode => NetTransferMode.Reliable;
+    public LogLevel LogLevel => LogLevel.Debug;
+    public bool ShouldBuffer => true;
+
+    public void Serialize(PacketWriter writer)
+    {
+        writer.WriteByte(kind);
+        writer.WriteULong(playerNetId);
+        writer.WriteUInt(combatCardIndex, 16);
+    }
+
+    public void Deserialize(PacketReader reader)
+    {
+        kind = reader.ReadByte();
+        playerNetId = reader.ReadULong();
+        combatCardIndex = reader.ReadUInt(16);
+    }
+
+    public override string ToString() =>
+        $"PackmasterRipCardMessage kind={kind} player={playerNetId} cardIdx={combatCardIndex}";
+}
+
+internal sealed class RipCardGameAction(Player player, CardModel card) : GameAction
+{
+    public override ulong OwnerId => player.NetId;
+    public override GameActionType ActionType => GameActionType.CombatPlayPhaseOnly;
+    public override bool RecordableToReplay => false;
+
+    protected override async Task ExecuteAction()
+    {
+        var combatState = player.Creature.CombatState;
+        if (combatState is null)
+            return;
+
+        await RipHelper.RipCardAsync(new BlockingPlayerChoiceContext(), combatState, player, card);
+    }
+
+    public override INetAction ToNetAction() =>
+        throw new NotSupportedException("RipCardGameAction is synchronized via PackmasterRipCardMessage.");
+}
+
+internal static class RipCardSync
+{
+    private static INetGameService? _registeredNetService;
+    private static readonly HashSet<CardModel> PendingRipCards = [];
+
+    internal static void Attach(INetGameService? netService)
+    {
+        Detach();
+        if (netService is null || netService.Type == NetGameType.Singleplayer)
+            return;
+
+        netService.RegisterMessageHandler<PackmasterRipCardMessage>(HandleMessage);
+        _registeredNetService = netService;
+    }
+
+    internal static void Detach()
+    {
+        if (_registeredNetService is not null)
+        {
+            try
+            {
+                _registeredNetService.UnregisterMessageHandler<PackmasterRipCardMessage>(HandleMessage);
+            }
+            catch
+            {
+                // Ignore if net service already disposed.
+            }
+            _registeredNetService = null;
+        }
+        PendingRipCards.Clear();
+    }
+
+    internal static bool CanRipNow(Player? player, CardModel? card) =>
+        player is not null
+        && card is not null
+        && CombatManager.Instance.IsInProgress
+        && !CombatManager.Instance.IsOverOrEnding
+        && !CombatManager.Instance.IsEnemyTurnStarted
+        && !CombatManager.Instance.IsPlayerReadyToEndTurn(player)
+        && player.Creature.CombatState?.CurrentSide == CombatSide.Player
+        && player.Creature.IsAlive
+        && card.Owner == player
+        && card.Pile?.Type == PileType.Hand
+        && PackmasterCardModifiers.IsRippableCard(card);
+
+    internal static bool TryRequestRip(Player player, CardModel card)
+    {
+        if (!CanRipNow(player, card) || !PendingRipCards.Add(card))
+            return false;
+
+        var netService = RunManager.Instance.NetService;
+        if (netService is null || netService.Type == NetGameType.Singleplayer)
+        {
+            EnqueueLocal(player, card);
+            return true;
+        }
+
+        uint cardIdx = NetCombatCard.FromModel(card).CombatCardIndex;
+        if (netService.Type == NetGameType.Host)
+        {
+            netService.SendMessage(new PackmasterRipCardMessage
+            {
+                kind = PackmasterRipCardMessage.KindEnqueue,
+                playerNetId = player.NetId,
+                combatCardIndex = cardIdx
+            });
+            EnqueueLocal(player, card);
+            return true;
+        }
+
+        // Client: request Host to authoritatively order and broadcast the rip action.
+        netService.SendMessage(new PackmasterRipCardMessage
+        {
+            kind = PackmasterRipCardMessage.KindRequest,
+            playerNetId = player.NetId,
+            combatCardIndex = cardIdx
+        });
+        return true;
+    }
+
+    private static void EnqueueLocal(Player player, CardModel card)
+    {
+        var action = new RipCardGameAction(player, card);
+        _ = action.CompletionTask.ContinueWith(_ => PendingRipCards.Remove(card));
+        RunManager.Instance.ActionQueueSet.EnqueueWithoutSynchronizing(action);
+    }
+
+    private static void HandleMessage(PackmasterRipCardMessage msg, ulong senderId)
+    {
+        var runState = RunManager.Instance.DebugOnlyGetState();
+        var player = runState?.Players.FirstOrDefault(p => p.NetId == msg.playerNetId);
+        var card = NetCombatCard.ForTesting(msg.combatCardIndex).ToCardModelOrNull();
+
+        if (msg.kind == PackmasterRipCardMessage.KindRequest)
+        {
+            var netService = RunManager.Instance.NetService;
+            if (netService is null || netService.Type != NetGameType.Host)
+                return;
+            if (player is null || player.NetId != senderId || card is null || !CanRipNow(player, card))
+                return;
+
+            netService.SendMessage(new PackmasterRipCardMessage
+            {
+                kind = PackmasterRipCardMessage.KindEnqueue,
+                playerNetId = player.NetId,
+                combatCardIndex = msg.combatCardIndex
+            });
+            EnqueueLocal(player, card);
+        }
+        else if (msg.kind == PackmasterRipCardMessage.KindEnqueue)
+        {
+            if (player is null || card is null)
+            {
+                if (card is not null)
+                    PendingRipCards.Remove(card);
+                return;
+            }
+            EnqueueLocal(player, card);
+        }
+    }
+}
+
+[HarmonyPatch(typeof(CombatReplayWriter), "RecordGameAction")]
+internal static class RipCardReplayWriterPatch
+{
+    [HarmonyPrefix]
+    private static bool Prefix(GameAction gameAction) => gameAction is not RipCardGameAction;
+}
+
+[HarmonyPatch(typeof(NHandCardHolder), "OnMousePressed")]
+internal static class RipCardHandRightClickPatch
+{
+    [HarmonyPostfix]
+    private static void Postfix(NHandCardHolder __instance, InputEvent inputEvent)
+    {
+        if (inputEvent is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+            return;
+
+        if (NPlayerHand.Instance is not { CurrentMode: NPlayerHand.Mode.Play, InCardPlay: false })
+            return;
+
+        if (NCapstoneContainer.Instance?.InUse == true)
+            return;
+
+        if (__instance.CardModel is not { } card || card.Owner is not { } owner || !LocalContext.IsMe(owner))
+            return;
+
+        RipCardSync.TryRequestRip(owner, card);
+    }
 }

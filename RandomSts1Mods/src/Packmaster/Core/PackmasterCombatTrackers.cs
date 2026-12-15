@@ -240,25 +240,6 @@ internal static class PackmasterCombatTrackerPatches
 
         bool isForeign = Packmaster.Powers.PixieHelper.IsForeign(cardPlay.Card, owner);
         PackmasterCombatTrackers.RecordCardPlayed(owner, cardPlay.Card, isForeign);
-
-        if (PackmasterCardModifiers.IsRippable(cardPlay.Card) && cardPlay.Card is not Packmaster.Powers.IRipCard)
-        {
-            __result = RipAfterPlayAsync(__result, combatState, choiceContext, owner, cardPlay.Card);
-        }
-    }
-
-    private static async Task RipAfterPlayAsync(
-        Task original,
-        ICombatState combatState,
-        PlayerChoiceContext choiceContext,
-        Player owner,
-        CardModel card)
-    {
-        await original;
-        if (owner.Creature.IsAlive && !CombatManager.Instance.IsOverOrEnding)
-        {
-            await Packmaster.Powers.RipHelper.RipCardAsync(choiceContext, combatState, owner, card);
-        }
     }
 
     [HarmonyPatch(typeof(Hook), nameof(Hook.AfterPlayerTurnStart))]

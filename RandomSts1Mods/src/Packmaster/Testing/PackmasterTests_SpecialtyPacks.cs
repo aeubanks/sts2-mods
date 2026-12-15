@@ -518,46 +518,135 @@ internal static partial class PackmasterAutoTestRunner
         foreach (var c in pcs.Hand.Cards.ToList())
             await CardPileCmd.Add(c, PileType.Draw);
 
-        // 1. ArtAttack spawns ArtAttackArtCard; FragileShrug spawns RipArtCard; ViciousCycle hits 1 + 2 ripped = 3 times!
+        // 1. Playing a whole Rippable card normally does NOT rip or exhaust it!
+        var wholeBash = combatState.CreateCard<FlimsyBash>(player);
+        await CardPileCmd.Add(wholeBash, PileType.Hand);
+        AutoTestAssert.True(wholeBash.TryManualPlay(enemy), "Play FlimsyBash whole");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(0, PackmasterCombatTrackers.GetCardsRippedThisTurn(player), "Playing whole Rippable card did NOT rip it");
+        AutoTestAssert.True(pcs.DiscardPile.Cards.Contains(wholeBash), "Whole FlimsyBash went to Discard (not Exhaust)");
+        AutoTestAssert.True(!pcs.Hand.Cards.Any(c => c is IRipArtCard), "Playing whole FlimsyBash spawned no Art card");
+        await PowerCmd.Remove<VulnerablePower>(enemy);
+
+        // 2. Right-click ripping ArtAttack splits it into 0-cost Exhaust Text half + 1-cost Exhaust ArtAttackArtCard (12 HP loss)!
         var art = combatState.CreateCard<ArtAttack>(player);
-        var shrug = combatState.CreateCard<FragileShrug>(player);
-        var cycle = combatState.CreateCard<ViciousCycle>(player);
         await CardPileCmd.Add(art, PileType.Hand);
+        AutoTestAssert.True(RipCardSync.TryRequestRip(player, art), "Request rip on ArtAttack");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(!pcs.Hand.Cards.Contains(art), "Original ArtAttack removed from Hand after rip");
+        AutoTestAssert.Equal(1, PackmasterCombatTrackers.GetCardsRippedThisTurn(player), "1 card ripped this turn");
+
+        var artText = AutoTestAssert.NotNull(
+            pcs.Hand.Cards.FirstOrDefault(c => c is ArtAttack && PackmasterCardModifiers.IsRipTextHalf(c)),
+            "ArtAttack Text half added to Hand");
+        var artHalf = AutoTestAssert.NotNull(
+            pcs.Hand.Cards.OfType<ArtAttackArtCard>().FirstOrDefault(),
+            "ArtAttack Art half added to Hand");
+        AutoTestAssert.Equal(0, artText.EnergyCost.GetAmountToSpend(), "ArtAttack Text half costs 0");
+        AutoTestAssert.True(artText.Keywords.Contains(CardKeyword.Exhaust), "ArtAttack Text half has Exhaust");
+        AutoTestAssert.True(!PackmasterCardModifiers.IsRippableCard(artText), "Text half cannot be ripped again");
+        AutoTestAssert.True(artText.Title.EndsWith(" (Text)", StringComparison.Ordinal), "Text half title ends with (Text)");
+        AutoTestAssert.Equal(1, artHalf.EnergyCost.GetAmountToSpend(), "ArtAttack Art half keeps original cost 1");
+        AutoTestAssert.True(artHalf.Keywords.Contains(CardKeyword.Exhaust), "ArtAttack Art half has Exhaust");
+        AutoTestAssert.True(!artHalf.Keywords.Contains(CardKeyword.Ethereal), "Art half is NOT Ethereal");
+        AutoTestAssert.Equal("Art Attack (Art)", artHalf.Title, "Art half mirrors source title");
+
+        // Playing Text half deals 12 dmg for 0 Energy and Exhausts!
+        int energyBeforeText = pcs.Energy;
+        AutoTestAssert.True(artText.TryManualPlay(enemy), "Play ArtAttack Text half");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(energyBeforeText, pcs.Energy, "ArtAttack Text half cost 0 Energy");
+        AutoTestAssert.True(pcs.ExhaustPile.Cards.Contains(artText), "ArtAttack Text half Exhausted");
+
+        // Playing ArtAttackArtCard deals 12 unblockable HP loss and Exhausts!
+        int hpBeforeArtHalf = enemy.CurrentHp;
+        AutoTestAssert.True(artHalf.TryManualPlay(enemy), "Play ArtAttack Art half");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(hpBeforeArtHalf - 12, enemy.CurrentHp, "ArtAttack Art half caused 12 HP loss");
+        AutoTestAssert.True(pcs.ExhaustPile.Cards.Contains(artHalf), "ArtAttack Art half Exhausted");
+
+        // 3. Ripping FragileShrug draws 1 immediately + SurprisePack gains Energy immediately + ViciousCycle scales off rips!
+        var shrug = combatState.CreateCard<FragileShrug>(player);
+        var surprise = combatState.CreateCard<SurprisePack>(player);
+        var cycle = combatState.CreateCard<ViciousCycle>(player);
         await CardPileCmd.Add(shrug, PileType.Hand);
+        await CardPileCmd.Add(surprise, PileType.Hand);
         await CardPileCmd.Add(cycle, PileType.Hand);
 
-        AutoTestAssert.True(art.TryManualPlay(enemy), "Play ArtAttack");
+        int handBeforeShrugRip = pcs.Hand.Cards.Count;
+        AutoTestAssert.True(RipCardSync.TryRequestRip(player, shrug), "Rip FragileShrug");
         await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
-        AutoTestAssert.True(pcs.Hand.Cards.Any(c => c is ArtAttackArtCard), "ArtAttack spawned ArtAttackArtCard in Hand");
+        // Removed 1, drew 1, added Text + Art (+2) => net +2
+        AutoTestAssert.Equal(handBeforeShrugRip + 2, pcs.Hand.Cards.Count, "Ripping FragileShrug drew 1 card and added Text + Art halves");
 
-        AutoTestAssert.True(shrug.TryManualPlay(null), "Play FragileShrug");
+        int energyBeforeSurpriseRip = pcs.Energy;
+        AutoTestAssert.True(RipCardSync.TryRequestRip(player, surprise), "Rip SurprisePack");
         await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
-        AutoTestAssert.Equal(2, PackmasterCombatTrackers.GetCardsRippedThisTurn(player), "2 cards ripped this turn");
+        AutoTestAssert.Equal(energyBeforeSurpriseRip + 1, pcs.Energy, "Ripping SurprisePack gained 1 Energy immediately");
 
+        // Ripping ViciousCycle itself brings ripped count to 4 -> its 0-cost Text half hits 1 + 4 = 5 times!
+        AutoTestAssert.True(RipCardSync.TryRequestRip(player, cycle), "Rip ViciousCycle");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(4, PackmasterCombatTrackers.GetCardsRippedThisTurn(player), "4 cards ripped this turn");
+
+        var cycleText = AutoTestAssert.NotNull(
+            pcs.Hand.Cards.FirstOrDefault(c => c is ViciousCycle && PackmasterCardModifiers.IsRipTextHalf(c)),
+            "ViciousCycle Text half in Hand");
         int hpBeforeCycle = enemy.CurrentHp;
-        AutoTestAssert.True(cycle.TryManualPlay(enemy), "Play ViciousCycle (3 hits)");
+        AutoTestAssert.True(cycleText.TryManualPlay(enemy), "Play ViciousCycle Text half (5 hits)");
         await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
-        AutoTestAssert.Equal(hpBeforeCycle - 18, enemy.CurrentHp, "ViciousCycle dealt 6 * 3 = 18 dmg");
+        AutoTestAssert.Equal(hpBeforeCycle - 30, enemy.CurrentHp, "ViciousCycle Text half dealt 6 * 5 = 30 dmg");
 
-        // 2. LeftBrain exhausts all Art/Status cards for Strength!
+        // 4. Ripping HazardousStrike exhausts 2 random non-Art cards before adding its 0-cost Text half + 3-cost Art half!
+        var haz = combatState.CreateCard<HazardousStrike>(player);
+        var fodder1 = combatState.CreateCard<PackmasterStrike>(player);
+        var fodder2 = combatState.CreateCard<PackmasterDefend>(player);
+        await CardPileCmd.Add(haz, PileType.Hand);
+        await CardPileCmd.Add(fodder1, PileType.Hand);
+        await CardPileCmd.Add(fodder2, PileType.Hand);
+        int exhaustBeforeHaz = pcs.ExhaustPile.Cards.Count;
+        AutoTestAssert.True(RipCardSync.TryRequestRip(player, haz), "Rip HazardousStrike");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(exhaustBeforeHaz + 2, pcs.ExhaustPile.Cards.Count, "Ripping HazardousStrike exhausted 2 non-Art cards");
+        var hazText = AutoTestAssert.NotNull(
+            pcs.Hand.Cards.FirstOrDefault(c => c is HazardousStrike && PackmasterCardModifiers.IsRipTextHalf(c)),
+            "HazardousStrike Text half survived its own OnRipped exhaust");
+        var hazArt = AutoTestAssert.NotNull(
+            pcs.Hand.Cards.OfType<RipArtCard>().FirstOrDefault(c => c.Title == "Hazardous Strike (Art)"),
+            "HazardousStrike Art half keeps 3-cost");
+        AutoTestAssert.Equal(3, hazArt.EnergyCost.GetAmountToSpend(), "HazardousStrike Art half costs 3");
+        AutoTestAssert.Equal(0, hazText.EnergyCost.GetAmountToSpend(), "HazardousStrike Text half costs 0");
+
+        // 5. DividedFury makes a non-Rip card (and even an Unplayable Status!) Rippable -> splits into 0-cost playable Text + Art!
+        var statusCard = combatState.CreateCard<MegaCrit.Sts2.Core.Models.Cards.Burn>(player);
+        await CardPileCmd.Add(statusCard, PileType.Hand);
+        PackmasterCardModifiers.MarkRippable(statusCard);
+        AutoTestAssert.True(RipCardSync.TryRequestRip(player, statusCard), "Rip Rippable Burn");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        var burnText = AutoTestAssert.NotNull(
+            pcs.Hand.Cards.FirstOrDefault(c => c is MegaCrit.Sts2.Core.Models.Cards.Burn && PackmasterCardModifiers.IsRipTextHalf(c)),
+            "Burn Text half added to Hand");
+        AutoTestAssert.True(burnText.CanPlay(), "Ripped Status Text half is playable for 0 Energy to Exhaust");
+        AutoTestAssert.True(burnText.TryManualPlay(null), "Play Burn Text half");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.True(pcs.ExhaustPile.Cards.Contains(burnText), "Burn Text half Exhausted");
+
+        // 6. LeftBrain exhausts all Art/Status cards for Strength + RipInspiration draws based on Exhausted Art/Status count!
         var lb = combatState.CreateCard<LeftBrain>(player);
         await CardPileCmd.Add(lb, PileType.Hand);
+        int artCountBeforeLb = pcs.Hand.Cards.Concat(pcs.DrawPile.Cards).Concat(pcs.DiscardPile.Cards).Count(RipHelper.IsArtOrStatus);
+        AutoTestAssert.True(artCountBeforeLb >= 3, $"At least 3 Art/Status cards waiting for LeftBrain (got {artCountBeforeLb})");
         int strBeforeLb = player.Creature.GetPowerAmount<StrengthPower>();
         AutoTestAssert.True(lb.TryManualPlay(null), "Play LeftBrain");
         await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
-        AutoTestAssert.True(player.Creature.GetPowerAmount<StrengthPower>() >= strBeforeLb + 3, "LeftBrain exhausted 3 Art cards for +3 Strength");
+        AutoTestAssert.Equal(strBeforeLb + artCountBeforeLb, player.Creature.GetPowerAmount<StrengthPower>(), "LeftBrain granted +1 Strength per Art/Status card exhausted");
 
-        // 3. Remaining Rip cards + tokens.
+        // 7. Remaining Rip cards.
         foreach (var card in new PackmasterCard[]
         {
             combatState.CreateCard<DividedFury>(player),
-            combatState.CreateCard<FlimsyBash>(player),
-            combatState.CreateCard<HazardousStrike>(player),
             combatState.CreateCard<RipInspiration>(player),
-            combatState.CreateCard<SurprisePack>(player),
             combatState.CreateCard<TotalWeakness>(player),
-            combatState.CreateCard<ArtAttackArtCard>(player),
-            combatState.CreateCard<RipArtCard>(player),
         })
         {
             if (pcs.Energy < 5) await PlayerCmd.GainEnergy(10, player);

@@ -1,6 +1,8 @@
 {
   "PACKMASTER-PACK_CARD_TYPE": "{Type} • {Pack}",
   "PACKMASTER-PACK_CHOICE_TYPE": "Pack",
+  "PACKMASTER-ART_CARD_TYPE": "Art",
+  "PACKMASTER-TEXT_CARD_TYPE": "{Type} • Text",
   "PACKMASTER-PACK_CORESET.title": "Core Set",
   "PACKMASTER-PACK_CORESET.description": "The foundational Packmaster set featuring versatile tools and Synergy payoffs.",
   "PACKMASTER-PACK_QUIET.title": "Quiet",
@@ -48,7 +50,7 @@
   "PACKMASTER-MUTABLE_KEYWORD.title": "Mutable",
   "PACKMASTER-MUTABLE_KEYWORD.description": "Bonuses attached to a card that carry over when it is [gold]Transmuted[/gold].",
   "PACKMASTER-RIPPABLE_KEYWORD.title": "Rippable",
-  "PACKMASTER-RIPPABLE_KEYWORD.description": "Can be ripped in [gold]Hand[/gold] to split it into its effect and an [gold]Art[/gold] card.",
+  "PACKMASTER-RIPPABLE_KEYWORD.description": "Right-click in [gold]Hand[/gold] to separate its effect from its cost into a 0-cost [gold]Text[/gold] half and an original-cost [gold]Art[/gold] half. Both halves [gold]Exhaust[/gold].",
   "PACKMASTER-OCCULT_KEYWORD.title": "Occult",
   "PACKMASTER-OCCULT_KEYWORD.description": "An arcane card property that interacts with [gold]Occult[/gold] synergies.",
   "PACKMASTER-LOCKING_KEYWORD.title": "Locking",

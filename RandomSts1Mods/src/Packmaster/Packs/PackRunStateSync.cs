@@ -223,6 +223,7 @@ internal static class PackRunStateSyncLifecyclePatches
     private static void InitializeRunLobbyPostfix(INetGameService netService)
     {
         PackRunStateSync.Attach(netService);
+        Packmaster.Cards.Rip.RipCardSync.Attach(netService);
     }
 
     [HarmonyPatch(nameof(RunManager.CleanUp))]
@@ -230,5 +231,6 @@ internal static class PackRunStateSyncLifecyclePatches
     private static void CleanUpPrefix()
     {
         PackRunStateSync.Detach();
+        Packmaster.Cards.Rip.RipCardSync.Detach();
     }
 }

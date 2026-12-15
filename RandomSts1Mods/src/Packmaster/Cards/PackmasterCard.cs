@@ -30,6 +30,13 @@ public abstract class PackmasterCard(
 
     public virtual IEnumerable<LocString> GetTypeModifiers()
     {
+        if (Packmaster.Core.PackmasterCardModifiers.IsRipTextHalf(this))
+        {
+            var textPlaque = new LocString("gameplay_ui", "PACKMASTER-TEXT_CARD_TYPE");
+            if (textPlaque.Exists())
+                return [textPlaque];
+        }
+
         var pack = PackRegistry.GetForCard(this);
         if (pack is null)
             return [];

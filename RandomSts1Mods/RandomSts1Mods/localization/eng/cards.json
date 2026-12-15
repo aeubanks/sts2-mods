@@ -2941,7 +2941,7 @@
   "PACKMASTER-DESPAIR.title": "Despair",
   "PACKMASTER-DESPAIR.description": "Status.",
   "PACKMASTER-ART_ATTACK.title": "Art Attack",
-  "PACKMASTER-ART_ATTACK.description": "[gold]Rippable[/gold].\nDeal {Damage:diff()} damage.\nAdds an [gold]Art Card[/gold] that causes the target to lose 12 HP.",
+  "PACKMASTER-ART_ATTACK.description": "[gold]Rippable[/gold].\nDeal {Damage:diff()} damage.\nIts [gold]Art Card[/gold] causes the target to lose 12 HP.",
   "PACKMASTER-DIVIDED_FURY.title": "Divided Fury",
   "PACKMASTER-DIVIDED_FURY.description": "At the start of your turn, make 1 card in your hand [gold]Rippable[/gold].",
   "PACKMASTER-FLIMSY_BASH.title": "Flimsy Bash",

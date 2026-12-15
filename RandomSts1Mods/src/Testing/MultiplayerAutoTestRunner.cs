@@ -529,6 +529,41 @@ internal static class MultiplayerAutoTestRunner
 
         await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
         Log("Both Host and Client DestinyDraw plays resolved cleanly with zero divergence!");
+
+        // 4. Verify right-click Ripping over ENet from both Host and Client!
+        var hostArtAttack = combatState.CreateCard<Packmaster.Cards.Rip.ArtAttack>(pHost);
+        var clientSurprise = combatState.CreateCard<Packmaster.Cards.Rip.SurprisePack>(pClient);
+        await CardPileCmd.Add(hostArtAttack, PileType.Hand, CardPilePosition.Bottom, null, skipVisuals: false);
+        await CardPileCmd.Add(clientSurprise, PileType.Hand, CardPilePosition.Bottom, null, skipVisuals: false);
+        for (int i = 0; i < 6; i++)
+            await NextFrame();
+
+        if (isHost)
+        {
+            Log("Host ripping ArtAttack over ENet...");
+            AutoTestAssert.True(Packmaster.Cards.Rip.RipCardSync.TryRequestRip(pHost, hostArtAttack), "Host TryRequestRip");
+        }
+        await WaitUntil(
+            () => pHost.PlayerCombatState.Hand.Cards.Any(c => c is Packmaster.Cards.Rip.ArtAttackArtCard)
+                && pHost.PlayerCombatState.Hand.Cards.Any(c => c is Packmaster.Cards.Rip.ArtAttack && Packmaster.Core.PackmasterCardModifiers.IsRipTextHalf(c)),
+            "Host ArtAttack rip synced to both peers",
+            timeoutSeconds: 15.0);
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+
+        int clientEnergyBeforeRip = pClient.PlayerCombatState.Energy;
+        if (!isHost)
+        {
+            Log("Client ripping SurprisePack over ENet...");
+            AutoTestAssert.True(Packmaster.Cards.Rip.RipCardSync.TryRequestRip(pClient, clientSurprise), "Client TryRequestRip");
+        }
+        await WaitUntil(
+            () => pClient.PlayerCombatState.Hand.Cards.Any(c => c is Packmaster.Cards.Rip.RipArtCard)
+                && pClient.PlayerCombatState.Hand.Cards.Any(c => c is Packmaster.Cards.Rip.SurprisePack && Packmaster.Core.PackmasterCardModifiers.IsRipTextHalf(c)),
+            "Client SurprisePack rip synced to both peers",
+            timeoutSeconds: 15.0);
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(clientEnergyBeforeRip + 1, pClient.PlayerCombatState.Energy, "Client SurprisePack rip granted +1 Energy on both peers");
+        Log("Both Host and Client ENet right-click Rips synced cleanly with zero divergence!");
     }
 
     private static async Task RunMutatorAndArchitectScenarioAsync(RunState runState, bool isHost)

@@ -568,6 +568,7 @@ public sealed class TradeBeaconPower : PackmasterPower
 
 public interface IRipArtCard
 {
+    void ConfigureFromSource(CardModel source);
 }
 
 public interface IRipCard
@@ -584,19 +585,51 @@ public static class RipHelper
         PlayerChoiceContext choiceContext,
         ICombatState combatState,
         Player owner,
-        CardModel card,
-        bool isArtAttack = false)
+        CardModel card)
     {
-        PackmasterCombatTrackers.RecordCardRipped(owner, combatState);
+        if (card.Pile?.Type != PileType.Hand
+            || card.Owner != owner
+            || !PackmasterCardModifiers.IsRippableCard(card)
+            || !owner.Creature.IsAlive
+            || CombatManager.Instance.IsOverOrEnding)
+        {
+            return;
+        }
 
-        CardModel artCard = isArtAttack
+        // Build Text half: 0-cost Exhaust copy keeping full card text/effect/upgrades.
+        var textCard = combatState.CloneCard(card);
+        PackmasterCardModifiers.MarkAsRipTextHalf(textCard);
+        textCard.AddKeyword(CardKeyword.Exhaust);
+        textCard.RemoveKeyword(CardKeyword.Unplayable);
+        if (!textCard.EnergyCost.CostsX && textCard.EnergyCost.Canonical > 0)
+        {
+            textCard.EnergyCost.SetThisCombat(0);
+        }
+
+        // Build Art half: Exhaust card keeping original art, title, and cost (inert unless Art Attack).
+        CardModel artCard = card is ArtAttack
             ? combatState.CreateCard<ArtAttackArtCard>(owner)
             : combatState.CreateCard<RipArtCard>(owner);
-        await CardPileCmd.AddGeneratedCardToCombat(artCard, PileType.Hand, owner);
+        ((IRipArtCard)artCard).ConfigureFromSource(card);
 
-        if (card is IRipCard ripCard)
+        if (!NonInteractiveMode.IsActive)
+        {
+            SfxCmd.Play("event:/sfx/ui/clicks/ui_click");
+        }
+
+        await CardPileCmd.RemoveFromCombat(card);
+        PackmasterCombatTrackers.RecordCardRipped(owner, combatState);
+
+        // Run "When ripped" effects before adding the new halves (matching StS 1 Hazardous Strike).
+        if (card is IRipCard ripCard && owner.Creature.IsAlive && !CombatManager.Instance.IsOverOrEnding)
         {
             await ripCard.OnRippedAsync(choiceContext);
+        }
+
+        if (owner.Creature.IsAlive && !CombatManager.Instance.IsOverOrEnding)
+        {
+            await CardPileCmd.AddGeneratedCardToCombat(textCard, PileType.Hand, owner);
+            await CardPileCmd.AddGeneratedCardToCombat(artCard, PileType.Hand, owner);
         }
     }
 }
@@ -612,7 +645,9 @@ public sealed class DividedFuryPower : PackmasterPower
             return Task.CompletedTask;
 
         var candidates = pcs.Hand.Cards
-            .Where(c => !PackmasterCardModifiers.IsRippable(c) && c is not IRipCard && c is not IRipArtCard)
+            .Where(c => !PackmasterCardModifiers.IsRippableCard(c)
+                && !PackmasterCardModifiers.IsRipTextHalf(c)
+                && c is not IRipArtCard)
             .ToList();
         if (candidates.Count == 0)
             return Task.CompletedTask;
