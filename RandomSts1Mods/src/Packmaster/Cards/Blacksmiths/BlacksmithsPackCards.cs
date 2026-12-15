@@ -228,7 +228,7 @@ public sealed class MastersStrike()
         new CalculatedDamageVar(ValueProp.Move).WithMultiplier((card, _) =>
             card.Owner?.PlayerCombatState is { } pcs
                 ? pcs.Hand.Cards.Concat(pcs.DrawPile.Cards).Concat(pcs.DiscardPile.Cards)
-                    .Sum(c => Math.Abs(c.CurrentUpgradeLevel))
+                    .Sum(c => Math.Abs(PackmasterCardModifiers.GetEffectiveUpgradeLevel(c)))
                 : 0)
     ];
 

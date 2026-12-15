@@ -104,10 +104,11 @@ public sealed class BasicWave()
 
         var defend = CombatState.CreateCard<PackmasterDefend>(Owner);
         var strike = CombatState.CreateCard<PackmasterStrike>(Owner);
-        if (CurrentUpgradeLevel > 0)
+        int effectiveUpgrades = PackmasterCardModifiers.GetEffectiveUpgradeLevel(this);
+        if (effectiveUpgrades > 0)
         {
-            PackmasterCardModifiers.ForceUpgrade(defend, CurrentUpgradeLevel);
-            PackmasterCardModifiers.ForceUpgrade(strike, CurrentUpgradeLevel);
+            PackmasterCardModifiers.ForceUpgrade(defend, effectiveUpgrades);
+            PackmasterCardModifiers.ForceUpgrade(strike, effectiveUpgrades);
         }
 
         await CardCmd.AutoPlay(choiceContext, defend, null);

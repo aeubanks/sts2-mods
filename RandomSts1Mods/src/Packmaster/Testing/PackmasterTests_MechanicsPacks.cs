@@ -312,6 +312,33 @@ internal static partial class PackmasterAutoTestRunner
         await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
         AutoTestAssert.Equal(blkBeforeHammer + 2, player.Creature.Block, "BlacksmithsShield granted 2 Block for +2 card");
 
+        // 1b. Masterwork on already-upgraded MaxUpgradeLevel==1 card (MagnumOpus+):
+        //     must NEVER exceed MaxUpgradeLevel (prevents MintySpire2/FromSerializable crash) while still applying upgrades + title!
+        foreach (var c in pcs.Hand.Cards.ToList())
+            await CardPileCmd.Add(c, PileType.Draw);
+        var magnum = combatState.CreateCard<Packmaster.Cards.BardInspire.MagnumOpus>(player);
+        CardCmd.Upgrade(magnum); // MagnumOpus+ (CurrentUpgradeLevel=1, MaxUpgradeLevel=1, Cost=1)
+        await CardPileCmd.Add(magnum, PileType.Hand);
+        var mw2 = combatState.CreateCard<Masterwork>(player);
+        await CardPileCmd.Add(mw2, PileType.Hand);
+        AutoTestAssert.True(mw2.TryManualPlay(null), "Play Masterwork on MagnumOpus+");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(1, magnum.CurrentUpgradeLevel, "MagnumOpus+3 keeps CurrentUpgradeLevel <= MaxUpgradeLevel (1)");
+        AutoTestAssert.Equal(3, PackmasterCardModifiers.GetEffectiveUpgradeLevel(magnum), "MagnumOpus+3 effective upgrade level is 3");
+        AutoTestAssert.Equal("Magnum Opus+3", magnum.Title, "MagnumOpus+3 displays +3 title");
+        AutoTestAssert.Equal(0, magnum.EnergyCost.GetAmountToSpend(), "MagnumOpus+3 cost reduced cleanly to 0");
+        // Verify canonical clone can be upgraded CurrentUpgradeLevel times without throwing (MintySpire2 HighlightModifiedCardNames invariant).
+        var canonicalClone = (CardModel)ModelDb.Card<Packmaster.Cards.BardInspire.MagnumOpus>().MutableClone();
+        for (int u = 0; u < magnum.CurrentUpgradeLevel; u++)
+        {
+            canonicalClone.UpgradeInternal(silent: true);
+            canonicalClone.FinalizeUpgradeInternal();
+        }
+        int blkBeforeMagnum = player.Creature.Block;
+        AutoTestAssert.True(magnum.TryManualPlay(null), "Play Masterwork-upgraded MagnumOpus+3");
+        await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
+        AutoTestAssert.Equal(blkBeforeMagnum + 3, player.Creature.Block, "BlacksmithsShield granted 3 Block for effective +3 MagnumOpus");
+
         // 2. QuickFix, SharpeningSheath, CarelessSwing, SetUpShop, MastersStrike, ScrapMetal, HeartOfTheForge (Retain upgrades it!).
         var qf = combatState.CreateCard<QuickFix>(player);
         await CardPileCmd.Add(qf, PileType.Hand);

@@ -57,11 +57,12 @@ public sealed class CardModState
     public bool MutableFreeToPlay;
     public bool MutableTransmuteSelf;
 
-    // Pixie, Rimworld, Rip modifiers
+    // Pixie, Rimworld, Rip, Blacksmiths modifiers
     public bool IsPaintedForeign;
     public int OnFireCount;
     public bool IsRippable;
     public bool IsRipTextHalf;
+    public int BonusUpgradeCount;
 }
 
 public static class PackmasterCardModifiers
@@ -186,8 +187,6 @@ public static class PackmasterCardModifiers
         return lines;
     }
 
-    private static readonly FieldInfo? CurrentUpgradeLevelField =
-        typeof(CardModel).GetField("_currentUpgradeLevel", BindingFlags.Instance | BindingFlags.NonPublic);
     private static readonly FieldInfo? IsUpgradingField =
         typeof(CardModel).GetField("_isUpgrading", BindingFlags.Instance | BindingFlags.NonPublic);
     private static readonly MethodInfo? OnUpgradeMethod =
@@ -235,6 +234,7 @@ public static class PackmasterCardModifiers
         dst.OnFireCount = src.OnFireCount;
         dst.IsRippable = src.IsRippable;
         dst.IsRipTextHalf = src.IsRipTextHalf;
+        dst.BonusUpgradeCount = src.BonusUpgradeCount;
     }
 
     public static bool IsPaintedForeign(CardModel card) =>
@@ -410,6 +410,12 @@ public static class PackmasterCardModifiers
         }
     }
 
+    public static int GetBonusUpgradeCount(CardModel card) =>
+        States.TryGetValue(card, out var s) ? s.BonusUpgradeCount : 0;
+
+    public static int GetEffectiveUpgradeLevel(CardModel card) =>
+        card.CurrentUpgradeLevel + GetBonusUpgradeCount(card);
+
     public static void ForceUpgrade(CardModel card, int times = 1)
     {
         if (times <= 0 || card.MaxUpgradeLevel <= 0)
@@ -422,10 +428,11 @@ public static class PackmasterCardModifiers
             {
                 CardCmd.Upgrade(card);
             }
-            else if (CurrentUpgradeLevelField is not null && OnUpgradeMethod is not null)
+            else if (OnUpgradeMethod is not null)
             {
-                int current = (int)(CurrentUpgradeLevelField.GetValue(card) ?? 0);
-                CurrentUpgradeLevelField.SetValue(card, current + 1);
+                // Never mutate _currentUpgradeLevel past MaxUpgradeLevel: vanilla FromSerializable and
+                // companion mods (e.g. MintySpire2) upgrade a fresh canonical clone CurrentUpgradeLevel
+                // times and throw if CurrentUpgradeLevel > MaxUpgradeLevel.
                 IsUpgradingField?.SetValue(card, true);
                 try
                 {
@@ -436,6 +443,7 @@ public static class PackmasterCardModifiers
                     IsUpgradingField?.SetValue(card, false);
                 }
 
+                States.GetOrCreateValue(card).BonusUpgradeCount++;
                 card.DynamicVars.RecalculateForUpgradeOrEnchant();
                 card.FinalizeUpgradeInternal();
             }
@@ -552,8 +560,26 @@ internal static class PackmasterCardModifierPatches
     [HarmonyPostfix]
     private static void TitlePostfix(CardModel __instance, ref string __result)
     {
-        if (PackmasterCardModifiers.IsRipTextHalf(__instance)
-            && !__result.EndsWith(" (Text)", StringComparison.Ordinal))
+        if (!PackmasterCardModifiers.TryGet(__instance, out var state) || state is null)
+            return;
+
+        if (state.BonusUpgradeCount > 0)
+        {
+            int total = __instance.CurrentUpgradeLevel + state.BonusUpgradeCount;
+            string baseTitle = __result;
+            int plusIdx = baseTitle.LastIndexOf('+');
+            if (plusIdx > 0)
+            {
+                string suffix = baseTitle[(plusIdx + 1)..];
+                if (suffix.Length == 0 || suffix.All(char.IsDigit))
+                {
+                    baseTitle = baseTitle[..plusIdx];
+                }
+            }
+            __result = $"{baseTitle}+{total}";
+        }
+
+        if (state.IsRipTextHalf && !__result.EndsWith(" (Text)", StringComparison.Ordinal))
         {
             __result += " (Text)";
         }

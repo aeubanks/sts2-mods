@@ -110,9 +110,12 @@ internal static partial class PackmasterAutoTestRunner
         AutoTestAssert.True(basicHit.TryManualPlay(null), "Play BasicHit");
         await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
         AutoTestAssert.True(pcs.ExhaustPile.Cards.Contains(basicHit), "BasicHit exhausted");
-        var buffedStrike = pcs.Hand.Cards.OfType<PackmasterStrike>().FirstOrDefault(s => s.CurrentUpgradeLevel >= 5);
+        var buffedStrike = pcs.Hand.Cards.OfType<PackmasterStrike>()
+            .FirstOrDefault(s => PackmasterCardModifiers.GetEffectiveUpgradeLevel(s) >= 5);
         AutoTestAssert.NotNull(buffedStrike, "BasicHit added Strike+5 to Hand");
-        AutoTestAssert.Equal(21m, buffedStrike!.DynamicVars.Damage.BaseValue, "BasicHit Strike+5 has 21 base damage");
+        AutoTestAssert.True(buffedStrike!.CurrentUpgradeLevel <= buffedStrike.MaxUpgradeLevel, "Strike+5 respects MaxUpgradeLevel");
+        AutoTestAssert.Equal("Strike+5", buffedStrike.Title, "Strike+5 displays +5 title");
+        AutoTestAssert.Equal(21m, buffedStrike.DynamicVars.Damage.BaseValue, "BasicHit Strike+5 has 21 base damage");
 
         // 4. Simplify+ -> draws a Basic card and upgrades it 2 times (even beyond +1!).
         var targetStrike = combatState.CreateCard<PackmasterStrike>(player);
@@ -126,7 +129,9 @@ internal static partial class PackmasterAutoTestRunner
         AutoTestAssert.True(simplify.TryManualPlay(null), "Play Simplify+");
         await RunManager.Instance.ActionExecutor.FinishedExecutingActions();
         AutoTestAssert.True(pcs.Hand.Cards.Contains(targetStrike), "Simplify+ drew Basic card");
-        AutoTestAssert.Equal(3, targetStrike.CurrentUpgradeLevel, "Simplify+ upgraded +1 Strike twice to +3");
+        AutoTestAssert.True(targetStrike.CurrentUpgradeLevel <= targetStrike.MaxUpgradeLevel, "Strike+3 respects MaxUpgradeLevel");
+        AutoTestAssert.Equal(3, PackmasterCardModifiers.GetEffectiveUpgradeLevel(targetStrike), "Simplify+ upgraded +1 Strike twice to +3");
+        AutoTestAssert.Equal("Strike+3", targetStrike.Title, "Strike+3 displays +3 title");
         AutoTestAssert.Equal(15m, targetStrike.DynamicVars.Damage.BaseValue, "Strike+3 has 15 damage");
 
         // 5. LoseIt -> adds Rummage to hand and increases existing + created Rummages draw by +1.

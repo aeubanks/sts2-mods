@@ -198,7 +198,7 @@ public sealed class BlacksmithsShieldPower : PackmasterPower
         if (cardPlay.Card.Owner.Creature != Owner || Amount <= 0)
             return;
 
-        int upgrades = Math.Abs(cardPlay.Card.CurrentUpgradeLevel);
+        int upgrades = Math.Abs(PackmasterCardModifiers.GetEffectiveUpgradeLevel(cardPlay.Card));
         if (upgrades > 0)
         {
             Flash();
